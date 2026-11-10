@@ -983,7 +983,7 @@ export function RpgTutorial() {
 export function TutorialFab() {
   // Botão estático: sem APIs de browser no render, seguro para SSR/hidratação.
   return (
-    <div className="group fixed bottom-6 left-4 z-50">
+    <div className="group fixed bottom-[calc(4.75rem+env(safe-area-inset-bottom))] left-3 z-40 lg:bottom-6 lg:left-4">
       <button
         type="button"
         onClick={() => {

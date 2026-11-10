@@ -2,9 +2,22 @@
 
 // CAPYBER — painéis do Centro de Comando: stats, feed, workbench, radar, origens, frota.
 
-import { useMemo, useState, useEffect } from 'react'
-import { Badge } from '@/components/ui/badge'
-import { Radio, ShieldCheck, Activity, Globe2, Zap, HelpCircle, ShieldAlert, ListChecks, Check, SearchX } from 'lucide-react'
+import { useMemo, useState, useEffect, type CSSProperties } from 'react'
+import {
+  Radio,
+  ShieldCheck,
+  Activity,
+  Globe2,
+  Zap,
+  HelpCircle,
+  ShieldAlert,
+  ListChecks,
+  Check,
+  SearchX,
+  Search,
+  ArrowUpRight,
+  MonitorSmartphone,
+} from 'lucide-react'
 import {
   KILL_CHAIN,
   SEVERITY_COLOR,
@@ -29,67 +42,101 @@ export function fmtUptime(s: number): string {
   return `${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}:${String(sec).padStart(2, '0')}`
 }
 
+type StatItem = {
+  icon: typeof ShieldCheck
+  label: string
+  value: string
+  line: string
+  accent: string
+  numColor: string
+  numClass?: string
+}
+
 export function StatsBar({ stats, connected }: { stats: Stats | null; connected: boolean }) {
-  const items = [
+  const items: StatItem[] = [
     {
       icon: ShieldCheck,
       label: 'Ataques neutralizados',
       value: stats ? stats.blockedTotal.toLocaleString('pt-BR') : '—',
-      color: '#16a34a',
-      cls: 'text-[var(--cap-bright)]',
+      line: '#21a44a',
+      accent: 'rgba(33, 164, 74, 0.18)',
+      numColor: '#123a6b',
     },
     {
       icon: Globe2,
       label: 'Valor protegido',
       value: stats ? fmtBRL(stats.protectedBRL) : '—',
-      color: '#f5920b',
-      cls: 'text-[var(--cap-bright)]',
+      line: '#2569b8',
+      accent: 'rgba(37, 105, 184, 0.16)',
+      numColor: '#123a6b',
     },
     {
       icon: Activity,
       label: 'Ameaças ativas',
       value: stats ? String(stats.activeThreats) : '—',
-      color: '#e11d2e',
-      cls: stats && stats.activeThreats > 0 ? 'text-[var(--cap-danger)]' : 'text-[var(--cap-glow)]',
+      line: '#c0182b',
+      accent: 'rgba(192, 24, 43, 0.16)',
+      numColor: stats && stats.activeThreats > 0 ? '#c0182b' : '#21a44a',
     },
     {
       icon: Zap,
       label: 'Frota segura',
       value: stats ? `${stats.devicesSecure}/${stats.devicesTotal}` : '—',
-      color: '#2f7fd1',
-      cls: 'text-[var(--cap-bright)]',
+      line: '#54708f',
+      accent: 'rgba(84, 112, 143, 0.16)',
+      numColor: '#123a6b',
     },
     {
       icon: Radio,
       label: 'Motor CAPYCORE',
       value: connected ? 'ONLINE' : 'OFFLINE',
-      color: connected ? '#16a34a' : '#e11d2e',
-      cls: connected ? 'text-[var(--cap-glow)]' : 'text-[var(--cap-danger)]',
+      line: '#8b5cf6',
+      accent: 'rgba(139, 92, 246, 0.16)',
+      numColor: connected ? '#21a44a' : '#c0182b',
+      numClass: 'text-xl tracking-[0.14em]',
     },
   ]
   return (
     <div className="cap-stagger grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5">
       {items.map((it) => (
-        <div key={it.label} className="cap-panel cap-card-hover flex items-center gap-3 p-4">
-          <span
-            className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border-2 shadow-[inset_0_1px_0_rgba(255,255,255,0.9),0_4px_10px_-4px_rgba(16,49,92,0.35)]"
-            style={{ borderColor: `${it.color}55`, background: `linear-gradient(180deg, ${it.color}1f, ${it.color}0d)` }}
-          >
-            <it.icon className="h-[22px] w-[22px]" style={{ color: it.color }} aria-hidden />
-          </span>
-          <div className="min-w-0">
-            <div className="text-base font-semibold leading-tight text-[var(--cap-dim)]">{it.label}</div>
-            {!stats && it.label !== 'Motor CAPYCORE' ? (
-              <div className="cap-skeleton mt-0.5 h-6 w-20" aria-hidden />
-            ) : (
-              <div className={`cap-mono cap-num text-xl font-bold leading-tight ${it.cls}`}>{it.value}</div>
-            )}
+        <div
+          key={it.label}
+          className="cap-panel cap-stat-card cap-card-hover flex flex-col gap-2.5 p-4"
+          style={{ '--stat-accent': it.accent, '--stat-line': it.line } as CSSProperties}
+        >
+          <div className="flex items-start justify-between gap-2">
+            <span className="cap-mono text-[0.68rem] font-bold uppercase leading-snug tracking-[0.14em] text-[var(--cap-dim)]">
+              {it.label}
+            </span>
+            <span
+              className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border shadow-[0_6px_14px_-8px_rgba(16,49,92,0.5)]"
+              style={{
+                borderColor: `${it.line}55`,
+                background: `linear-gradient(160deg, ${it.line}26, ${it.line}0d)`,
+              }}
+            >
+              <it.icon className="h-[18px] w-[18px]" style={{ color: it.line }} aria-hidden />
+            </span>
           </div>
+          {!stats && it.label !== 'Motor CAPYCORE' ? (
+            <div className="cap-skeleton h-7 w-24" aria-hidden />
+          ) : (
+            <div
+              key={it.value}
+              className={`cap-stat-num cap-num cap-num-pop leading-none ${it.numClass ?? 'text-[1.6rem]'}`}
+              style={{ color: it.numColor }}
+            >
+              {it.value}
+            </div>
+          )}
         </div>
       ))}
       {!connected && (
         <div className="col-span-2 flex items-center sm:col-span-3 lg:col-span-5">
-          <span className="cap-mono inline-flex items-center gap-1.5 rounded-lg border-2 border-[#d9770666] bg-[#d977060d] px-2.5 py-1 text-sm font-bold text-[#b45309]">
+          <span
+            role="status"
+            className="cap-mono inline-flex min-h-[36px] items-center gap-2 rounded-full border border-[rgba(217,119,6,0.45)] bg-[rgba(217,119,6,0.08)] px-3.5 py-1.5 text-sm font-bold text-[var(--cap-warn)]"
+          >
             <Radio className="h-3.5 w-3.5 shrink-0" aria-hidden />
             exibindo último snapshot — dados podem estar desatualizados
           </span>
@@ -113,7 +160,7 @@ export function StatusChip({ status }: { status: EventStatus }) {
   const { c, label } = map[status]
   return (
     <span
-      className={`inline-block rounded-lg border-2 px-2 py-0.5 text-base font-bold tracking-wide ${status !== 'NEUTRALIZADO' ? 'cap-blink' : ''}`}
+      className={`cap-mono inline-block rounded-lg border-2 px-2 py-0.5 text-base font-bold tracking-wide shadow-[inset_0_1px_0_rgba(255,255,255,0.3)] ${status !== 'NEUTRALIZADO' ? 'cap-blink' : ''}`}
       style={{ color: c, borderColor: `${c}66`, background: `${c}14` }}
     >
       {label}
@@ -157,54 +204,72 @@ export function ThreatFeed({
           <span className="cap-eyebrow">Ao vivo</span>
           <h3 className="cap-heading">Alertas em tempo real</h3>
         </div>
-        <span className="cap-dot-live mt-1.5 shrink-0" aria-hidden />
+        <div className="flex shrink-0 items-center gap-2">
+          <span
+            aria-live="polite"
+            className="cap-mono cap-num rounded-full border border-[var(--cap-border)] bg-[var(--cap-panel-raised)] px-2.5 py-1 text-xs font-bold text-[var(--cap-dim)]"
+          >
+            {filtered.length} alerta(s)
+          </span>
+          <span className="cap-dot-live" aria-hidden />
+        </div>
       </div>
 
-      <input
-        value={q}
-        onChange={(e) => setQ(e.target.value)}
-        placeholder="Buscar por título, endpoint, país ou MITRE…"
-        className="cap-input mb-2 h-9 w-full px-3 text-base"
-        aria-label="Buscar alertas"
-      />
+      <div className="relative mb-2.5">
+        <Search
+          className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[var(--cap-faint)]"
+          aria-hidden
+        />
+        <input
+          value={q}
+          onChange={(e) => setQ(e.target.value)}
+          placeholder="Buscar por título, endpoint, país ou MITRE…"
+          className="cap-input h-11 w-full pl-9 pr-3 text-base"
+          aria-label="Buscar alertas"
+        />
+      </div>
 
-      <div className="mb-2.5 flex flex-wrap gap-1">
-        {(['TODAS', 'CRITICA', 'ALTA', 'MEDIA'] as const).map((s) => (
-          <button
-            key={s}
-            onClick={() => setSev(s)}
-            className={`rounded-lg border-2 px-2 py-0.5 text-base font-semibold transition-colors ${
-              sev === s
-                ? 'border-[var(--cap-orange)]/60 bg-[var(--cap-orange)]/15 text-[var(--cap-bright)]'
-                : 'border-[var(--cap-border)] text-[var(--cap-dim)] hover:text-[var(--cap-bright)]'
-            }`}
-            aria-pressed={sev === s}
-          >
-            {s === 'TODAS' ? 'Todas' : s.charAt(0) + s.slice(1).toLowerCase()}
-          </button>
-        ))}
+      <div className="mb-2.5 flex flex-wrap gap-1.5">
+        {(['TODAS', 'CRITICA', 'ALTA', 'MEDIA'] as const).map((s) => {
+          const active = sev === s
+          return (
+            <button
+              key={s}
+              onClick={() => setSev(s)}
+              className="cap-badge-soft cap-mono min-h-[44px] cursor-pointer select-none px-3.5 transition-all duration-150 hover:-translate-y-0.5 active:translate-y-0"
+              style={active ? FILTER_CHIP_ON : FILTER_CHIP_OFF}
+              aria-pressed={active}
+            >
+              <i aria-hidden />
+              {s === 'TODAS' ? 'Todas' : s.charAt(0) + s.slice(1).toLowerCase()}
+            </button>
+          )
+        })}
         <span className="mx-1 w-px self-stretch bg-[var(--cap-border)]" aria-hidden />
-        {(['ATIVOS', 'DETECTADO', 'MITIGANDO', 'NEUTRALIZADO'] as const).map((s) => (
-          <button
-            key={s}
-            onClick={() => setStatus(s)}
-            className={`rounded-lg border-2 px-2 py-0.5 text-base font-semibold transition-colors ${
-              status === s
-                ? 'border-[var(--cap-orange)]/60 bg-[var(--cap-orange)]/15 text-[var(--cap-bright)]'
-                : 'border-[var(--cap-border)] text-[var(--cap-dim)] hover:text-[var(--cap-bright)]'
-            }`}
-            aria-pressed={status === s}
-          >
-            {s === 'ATIVOS' ? 'Ativos' : s === 'NEUTRALIZADO' ? 'Resolvidos' : s === 'DETECTADO' ? 'Detectados' : 'Mitigando'}
-          </button>
-        ))}
+        {(['ATIVOS', 'DETECTADO', 'MITIGANDO', 'NEUTRALIZADO'] as const).map((s) => {
+          const active = status === s
+          return (
+            <button
+              key={s}
+              onClick={() => setStatus(s)}
+              className="cap-badge-soft cap-mono min-h-[44px] cursor-pointer select-none px-3.5 transition-all duration-150 hover:-translate-y-0.5 active:translate-y-0"
+              style={active ? FILTER_CHIP_ON : FILTER_CHIP_OFF}
+              aria-pressed={active}
+            >
+              <i aria-hidden />
+              {s === 'ATIVOS' ? 'Ativos' : s === 'NEUTRALIZADO' ? 'Resolvidos' : s === 'DETECTADO' ? 'Detectados' : 'Mitigando'}
+            </button>
+          )
+        })}
       </div>
 
       <div className="cap-scroll-slim h-[300px] min-h-0 overflow-y-auto pr-1 lg:h-[400px]">
         <ul className="cap-stagger space-y-1.5">
           {filtered.length === 0 && (
-            <li className="cap-fade-in flex flex-col items-center gap-1.5 py-10 text-center">
-              <SearchX className="h-8 w-8 text-[var(--cap-faint)]" aria-hidden />
+            <li className="cap-fade-in flex flex-col items-center gap-2 py-10 text-center">
+              <span className="flex h-12 w-12 items-center justify-center rounded-2xl border border-[var(--cap-border)] bg-[var(--cap-panel-raised)] shadow-[inset_0_2px_8px_rgba(16,49,92,0.07)]">
+                <SearchX className="h-6 w-6 text-[var(--cap-faint)]" aria-hidden />
+              </span>
               <p className="text-base font-bold text-[var(--cap-dim)]">Nenhum alerta neste filtro</p>
               <p className="text-sm text-[var(--cap-faint)]">Ajuste a busca ou os filtros para ver mais resultados.</p>
             </li>
@@ -213,18 +278,17 @@ export function ThreatFeed({
             <li key={ev.id}>
               <button
                 onClick={() => onSelect(ev)}
-                className={`w-full rounded-xl border-2 p-3 text-left transition-colors ${
-                  selectedId === ev.id
-                    ? 'border-[var(--cap-orange)]/55 bg-[var(--cap-orange)]/10'
-                    : 'border-[var(--cap-border)] bg-[var(--cap-panel-raised)] hover:border-[var(--cap-cyan)]/40 hover:bg-[#e3f0ff] hover:shadow-[0_6px_16px_-10px_rgba(16,49,92,0.45)]'
-                }`}
+                data-state={selectedId === ev.id ? 'selected' : undefined}
+                className="cap-feed-row w-full border border-[var(--cap-border)] bg-[var(--cap-panel-raised)] p-3 text-left"
+                aria-pressed={selectedId === ev.id}
               >
                 <div className="flex items-center gap-2">
                   <SeverityChip s={ev.severity} />
                   <StatusChip status={ev.status} />
-                  <span className="cap-mono ml-auto rounded-lg border border-[var(--cap-border)] px-1.5 py-0.5 text-base text-[var(--cap-dim)]">
-                    {ev.mitre.id}
+                  <span className="cap-mono cap-num ml-auto text-xs font-bold text-[var(--cap-faint)]">
+                    {new Date(ev.ts).toLocaleTimeString('pt-BR')}
                   </span>
+                  <span className="cap-kbd">{ev.mitre.id}</span>
                 </div>
                 <div className="mt-1.5 truncate text-base font-bold text-[var(--cap-bright)]">
                   {ev.title}
@@ -260,10 +324,15 @@ export function AlertWorkbench({
 
   if (!event) {
     return (
-      <div className="cap-panel cap-fade-in flex h-full min-h-[260px] flex-col items-center justify-center gap-2 p-8 text-center">
-        <ShieldAlert className="h-9 w-9 text-[var(--cap-faint)]" aria-hidden />
+      <div className="cap-panel cap-fade-in flex h-full min-h-[260px] flex-col items-center justify-center gap-3 p-8 text-center">
+        <span className="cap-scanline flex h-16 w-16 items-center justify-center rounded-2xl border-2 border-[var(--cap-border)] bg-[var(--cap-panel-raised)] shadow-[0_10px_24px_-14px_rgba(16,49,92,0.5)]">
+          <ShieldAlert className="h-8 w-8 text-[var(--cap-faint)]" aria-hidden />
+        </span>
         <p className="text-base text-[var(--cap-dim)]">
           Selecione um alerta para abrir o <strong className="text-[var(--cap-bright)]">workbench de resposta</strong>.
+        </p>
+        <p className="cap-mono text-xs uppercase tracking-[0.14em] text-[var(--cap-faint)]">
+          dica · use os filtros do feed para achar eventos críticos
         </p>
       </div>
     )
@@ -286,10 +355,12 @@ export function AlertWorkbench({
         <h3 className="cap-heading">Workbench de resposta</h3>
         <SeverityChip s={event.severity} />
         <StatusChip status={event.status} />
-        <span className="cap-mono cap-num ml-auto text-base text-[var(--cap-dim)]">
-          T+{elapsed}s · {event.mitre.id} {event.mitre.name}
+        <span className="cap-mono cap-num ml-auto text-base font-bold text-[var(--cap-dim)]">
+          T+{elapsed}s
         </span>
       </div>
+
+      <div className="cap-divider mb-3" />
 
       <div className="mb-4 grid grid-cols-3 gap-1 sm:grid-cols-6">
         {KILL_CHAIN.map((phase, i) => {
@@ -298,7 +369,7 @@ export function AlertWorkbench({
           return (
             <div key={phase} className="text-center">
               <div
-                className={`mx-auto mb-1 h-1.5 w-full rounded-full ${
+                className={`mx-auto mb-1.5 h-1.5 w-full rounded-full transition-colors duration-300 ${
                   current
                     ? 'cap-blink bg-[var(--cap-danger)]'
                     : passed
@@ -307,7 +378,7 @@ export function AlertWorkbench({
                 }`}
               />
               <div
-                className={`text-base leading-tight ${current ? 'font-bold text-[var(--cap-warn)]' : passed ? 'text-[var(--cap-bright)]' : 'text-[var(--cap-faint)]'}`}
+                className={`text-[0.72rem] leading-snug ${current ? 'font-bold text-[var(--cap-warn)]' : passed ? 'text-[var(--cap-bright)]' : 'text-[var(--cap-faint)]'}`}
               >
                 {phase}
               </div>
@@ -319,18 +390,25 @@ export function AlertWorkbench({
       <p className="text-lg font-bold text-[var(--cap-bright)]">{event.title}</p>
       <p className="mt-1 text-base leading-relaxed text-[var(--cap-text)]">{event.description}</p>
       <div className="mt-2 flex flex-wrap gap-1.5">
-        <Badge variant="outline" className="cap-badge cap-mono">
+        <span className="cap-badge-soft cap-mono" style={{ '--badge-dot': 'var(--cap-cyan)' } as CSSProperties}>
+          <i aria-hidden />
           {event.origin.city} ({event.origin.countryCode})
-        </Badge>
-        <Badge variant="outline" className="cap-badge">
+        </span>
+        <span className="cap-badge-soft" style={{ '--badge-dot': 'var(--cap-cyan-soft)' } as CSSProperties}>
+          <i aria-hidden />
           alvo: {event.target.org}
-        </Badge>
-        <Badge variant="outline" className="cap-badge">
+        </span>
+        <span className="cap-badge-soft" style={{ '--badge-dot': 'var(--cap-glow)' } as CSSProperties}>
+          <i aria-hidden />
           contramedida: {event.mitigation}
-        </Badge>
+        </span>
+        <span className="cap-badge-soft cap-mono" style={{ '--badge-dot': 'var(--cap-violet)' } as CSSProperties}>
+          <i aria-hidden />
+          {event.mitre.id} · {event.mitre.name}
+        </span>
       </div>
 
-      <div className="mt-4 flex gap-1 border-b border-[var(--cap-border)]">
+      <div className="mt-4 inline-flex flex-wrap gap-1 self-start rounded-2xl border-2 border-[var(--cap-border)] bg-[var(--cap-panel-raised)] p-1">
         {([
           ['perguntas', 'Perguntas de triagem', HelpCircle],
           ['prevenir', 'Como prevenir', ShieldCheck],
@@ -339,14 +417,14 @@ export function AlertWorkbench({
           <button
             key={key}
             onClick={() => setTab(key)}
-            className={`flex items-center gap-1.5 rounded-t-lg border-b-2 px-3 py-2 text-base font-bold transition-colors ${
+            className={`flex min-h-[44px] items-center gap-1.5 rounded-xl px-3.5 text-sm font-bold transition-all duration-150 ${
               tab === key
-                ? 'border-[var(--cap-orange)] text-[var(--cap-bright)]'
-                : 'border-transparent text-[var(--cap-dim)] hover:text-[var(--cap-bright)]'
+                ? 'bg-[var(--cap-panel)] text-[var(--cap-bright)] shadow-[0_4px_12px_-6px_rgba(16,49,92,0.55),inset_0_1px_0_rgba(255,255,255,0.9)]'
+                : 'text-[var(--cap-dim)] hover:text-[var(--cap-bright)]'
             }`}
             aria-pressed={tab === key}
           >
-            <Icon className="h-5 w-5" aria-hidden />
+            <Icon className="h-[18px] w-[18px]" aria-hidden />
             {label}
           </button>
         ))}
@@ -356,11 +434,15 @@ export function AlertWorkbench({
         {tab === 'perguntas' && (
           <ul className="cap-stagger space-y-2">
             {pb.questions.map((qa, i) => (
-              <li key={i} className="rounded-xl border-2 border-[var(--cap-border)] bg-[var(--cap-panel-raised)] p-3">
-                <p className="text-base font-bold text-[var(--cap-bright)]">
-                  {i + 1}. {qa.q}
-                </p>
-                <p className="mt-0.5 text-base text-[var(--cap-dim)]">{qa.why}</p>
+              <li
+                key={i}
+                className="cap-list-item flex items-start gap-2.5 rounded-xl border border-[var(--cap-border)] bg-[var(--cap-panel-raised)] p-3"
+              >
+                <span className="cap-kbd mt-0.5 shrink-0">{i + 1}</span>
+                <div className="min-w-0 flex-1">
+                  <p className="text-base font-bold text-[var(--cap-bright)]">{qa.q}</p>
+                  <p className="mt-0.5 text-base text-[var(--cap-dim)]">{qa.why}</p>
+                </div>
               </li>
             ))}
           </ul>
@@ -369,9 +451,17 @@ export function AlertWorkbench({
         {tab === 'prevenir' && (
           <ul className="cap-stagger space-y-1.5">
             {pb.prevent.map((p, i) => (
-              <li key={i} className="flex items-start gap-2 text-base text-[var(--cap-text)]">
-                <ShieldCheck className="mt-0.5 h-5 w-5 shrink-0 text-[var(--cap-glow)]" aria-hidden />
-                {p}
+              <li
+                key={i}
+                className="cap-list-item flex items-start gap-2.5 rounded-xl border border-[var(--cap-border)] bg-[var(--cap-panel-raised)] p-2.5 text-base text-[var(--cap-text)]"
+              >
+                <span
+                  className="mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-lg"
+                  style={{ background: 'rgba(33, 164, 74, 0.12)' }}
+                >
+                  <ShieldCheck className="h-4 w-4 text-[var(--cap-glow)]" aria-hidden />
+                </span>
+                <span className="min-w-0 flex-1">{p}</span>
               </li>
             ))}
           </ul>
@@ -383,18 +473,21 @@ export function AlertWorkbench({
               const key = `${event.id}-${i}`
               const isDone = done.has(key)
               return (
-                <li key={i} className="flex items-start gap-2">
+                <li
+                  key={i}
+                  className="cap-list-item flex items-start gap-2.5 rounded-xl border border-[var(--cap-border)] bg-[var(--cap-panel-raised)] p-2.5"
+                >
                   <button
                     onClick={() => toggleDone(key)}
-                    className={`mt-0.5 flex h-6 w-6 shrink-0 items-center justify-center rounded-md border-2 transition-colors ${
+                    className={`mt-0.5 flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border-2 transition-all duration-150 ${
                       isDone
-                        ? 'border-[var(--cap-glow)] bg-[var(--cap-glow)]/20 text-[var(--cap-glow)]'
-                        : 'border-[var(--cap-border-strong)] text-transparent hover:border-[#0d2038]/50'
+                        ? 'border-[var(--cap-glow)] bg-[rgba(33,164,74,0.16)] text-[var(--cap-glow)] shadow-[0_0_12px_rgba(33,164,74,0.25)]'
+                        : 'border-[var(--cap-border-strong)] text-transparent hover:border-[var(--cap-cyan)] hover:bg-[rgba(37,105,184,0.08)]'
                     }`}
                     aria-label={`Marcar passo ${i + 1} como executado`}
                     aria-pressed={isDone}
                   >
-                    <Check className="h-4 w-4" aria-hidden />
+                    <Check className="h-5 w-5" aria-hidden />
                   </button>
                   <div className="min-w-0 flex-1">
                     <p className={`text-base font-bold ${isDone ? 'text-[var(--cap-dim)] line-through' : 'text-[var(--cap-bright)]'}`}>
@@ -408,9 +501,10 @@ export function AlertWorkbench({
                         if (a.planRef) onGoPlan(a.planRef)
                       }}
                       title="Abrir o plano relacionado"
-                      className="cap-mono shrink-0 rounded-lg border-2 border-[var(--cap-border-strong)] px-1.5 py-0.5 text-base text-[var(--cap-cyan)] hover:bg-[#0d2038]/5"
+                      className="cap-btn-ghost cap-mono flex min-h-[44px] shrink-0 items-center gap-1 px-3 text-sm"
                     >
                       {a.planRef}
+                      <ArrowUpRight className="h-4 w-4" aria-hidden />
                     </button>
                   )}
                 </li>
@@ -422,6 +516,23 @@ export function AlertWorkbench({
     </div>
   )
 }
+
+const SEV_LABEL: Record<Severity, string> = {
+  CRITICA: 'Crítica',
+  ALTA: 'Alta',
+  MEDIA: 'Média',
+  BAIXA: 'Baixa',
+}
+
+const FILTER_CHIP_ON = {
+  background: 'rgba(245, 146, 11, 0.16)',
+  borderColor: 'rgba(245, 146, 11, 0.65)',
+  color: 'var(--cap-bright)',
+  boxShadow: '0 0 12px rgba(245, 146, 11, 0.22)',
+  '--badge-dot': 'var(--cap-orange)',
+} as CSSProperties
+
+const FILTER_CHIP_OFF = { '--badge-dot': 'rgba(84, 112, 143, 0.4)' } as CSSProperties
 
 export function RadarPanel({ events, stats }: { events: ThreatEvent[]; stats: Stats | null }) {
   const active = useMemo(() => events.filter((e) => e.status !== 'NEUTRALIZADO'), [events])
@@ -441,6 +552,13 @@ export function RadarPanel({ events, stats }: { events: ThreatEvent[]; stats: St
       }),
     [active]
   )
+  const defconDot = !stats
+    ? 'rgba(84, 112, 143, 0.4)'
+    : stats.defcon <= 2
+      ? 'var(--cap-danger)'
+      : stats.defcon === 3
+        ? 'var(--cap-orange)'
+        : 'var(--cap-glow)'
   return (
     <div className="cap-panel p-4">
       <div className="mb-3 flex items-start justify-between gap-2">
@@ -448,11 +566,12 @@ export function RadarPanel({ events, stats }: { events: ThreatEvent[]; stats: St
           <span className="cap-eyebrow">Varredura</span>
           <h3 className="cap-heading">Radar de setores</h3>
         </div>
-        <span className="cap-mono cap-num shrink-0 text-base text-[var(--cap-dim)]">
+        <span className="cap-badge-soft cap-mono cap-num shrink-0" style={{ '--badge-dot': defconDot } as CSSProperties}>
+          <i aria-hidden />
           DEFCON {stats?.defcon ?? '—'}
         </span>
       </div>
-      <div className="relative mx-auto aspect-square w-full max-w-[240px]">
+      <div className="cap-scanline relative mx-auto aspect-square w-full max-w-[240px] rounded-full">
         <div className="cap-radar absolute inset-0 rounded-full">
           <div className="cap-radar-sweep" aria-hidden />
           {blips.map((b) => (
@@ -464,13 +583,27 @@ export function RadarPanel({ events, stats }: { events: ThreatEvent[]; stats: St
                 top: `${b.y}%`,
                 background: b.color,
                 boxShadow: `0 0 10px ${b.color}`,
+                transform: 'translate(-50%, -50%)',
               }}
               title={`${b.ev.title} — ${b.ev.status}`}
             />
           ))}
         </div>
       </div>
-      <p className="mt-3 text-center text-base text-[var(--cap-dim)]">
+      <div className="mt-3 grid grid-cols-2 gap-x-3 gap-y-1">
+        {(['CRITICA', 'ALTA', 'MEDIA', 'BAIXA'] as const).map((s) => (
+          <div key={s} className="cap-list-item flex items-center gap-2 rounded-lg px-1.5 py-1">
+            <span
+              className="h-2 w-2 shrink-0 rounded-full"
+              style={{ background: SEVERITY_COLOR[s], boxShadow: `0 0 8px ${SEVERITY_COLOR[s]}` }}
+              aria-hidden
+            />
+            <span className="cap-mono text-xs font-bold tracking-wide text-[var(--cap-dim)]">{SEV_LABEL[s]}</span>
+          </div>
+        ))}
+      </div>
+      <div className="cap-divider my-3" />
+      <p className="text-center text-base text-[var(--cap-dim)]">
         <span className="cap-num font-bold text-[var(--cap-bright)]">{active.length}</span> sinal(is) na área
       </p>
     </div>
@@ -487,14 +620,27 @@ export function OriginPanel({ stats }: { stats: Stats | null }) {
   const max = rows[0]?.[1] ?? 1
   return (
     <div className="cap-panel p-4">
-      <div className="mb-3">
-        <span className="cap-eyebrow">Origens</span>
-        <h3 className="cap-heading">Top origens detectadas</h3>
+      <div className="mb-3 flex items-start justify-between gap-2">
+        <div className="min-w-0">
+          <span className="cap-eyebrow">Origens</span>
+          <h3 className="cap-heading">Top origens detectadas</h3>
+        </div>
+        <span
+          className="cap-badge-soft cap-mono cap-num shrink-0"
+          style={{ '--badge-dot': 'var(--cap-orange)' } as CSSProperties}
+        >
+          <i aria-hidden />
+          {stats?.eventsTotal ?? 0} eventos
+        </span>
       </div>
       <ul className="cap-stagger space-y-2">
-        {rows.map(([cc, n]) => (
-          <li key={cc} className="flex items-center gap-2 text-base">
-            <span className="cap-mono w-9 font-bold text-[var(--cap-bright)]">{cc}</span>
+        {rows.map(([cc, n], idx) => (
+          <li
+            key={cc}
+            className="cap-list-item flex items-center gap-2 rounded-lg px-1 py-0.5 text-base transition-colors hover:bg-[rgba(143,196,242,0.1)]"
+          >
+            <span className="cap-kbd w-9 shrink-0">{idx + 1}</span>
+            <span className="cap-mono w-9 shrink-0 font-bold text-[var(--cap-bright)]">{cc}</span>
             <div className="cap-xpbar h-2.5 flex-1">
               <i
                 style={{
@@ -507,8 +653,10 @@ export function OriginPanel({ stats }: { stats: Stats | null }) {
           </li>
         ))}
         {rows.length === 0 && (
-          <li className="cap-fade-in flex flex-col items-center gap-1.5 py-8 text-center">
-            <Globe2 className="h-8 w-8 text-[var(--cap-faint)]" aria-hidden />
+          <li className="cap-fade-in flex flex-col items-center gap-2 py-8 text-center">
+            <span className="flex h-12 w-12 items-center justify-center rounded-2xl border border-[var(--cap-border)] bg-[var(--cap-panel-raised)] shadow-[inset_0_2px_8px_rgba(16,49,92,0.07)]">
+              <Globe2 className="h-6 w-6 text-[var(--cap-faint)]" aria-hidden />
+            </span>
             <p className="text-base font-bold text-[var(--cap-dim)]">Sem dados de origem ainda</p>
             <p className="text-sm text-[var(--cap-faint)]">As detecções aparecem aqui assim que o motor reportar.</p>
           </li>
@@ -518,9 +666,16 @@ export function OriginPanel({ stats }: { stats: Stats | null }) {
   )
 }
 
+const DEVICE_DOT: Record<Device['status'], string> = {
+  SEGURO: 'var(--cap-glow)',
+  ALERTA: 'var(--cap-yellow)',
+  ISOLADO: 'var(--cap-danger)',
+}
+
 export function FleetMini({ devices }: { devices: Device[] }) {
   const iso = devices.filter((d) => d.status === 'ISOLADO').length
   const alert = devices.filter((d) => d.status === 'ALERTA').length
+  const seguro = devices.filter((d) => d.status === 'SEGURO').length
   return (
     <div className="cap-panel p-4">
       <div className="mb-3">
@@ -528,20 +683,71 @@ export function FleetMini({ devices }: { devices: Device[] }) {
         <h3 className="cap-heading">Frota monitorada</h3>
       </div>
       <div className="cap-stagger grid grid-cols-3 gap-2 text-center">
-        <div>
-          <div className="cap-mono cap-num text-3xl font-bold text-[var(--cap-glow)]">
-            {devices.filter((d) => d.status === 'SEGURO').length}
+        <div className="rounded-xl border border-[var(--cap-border)] bg-[var(--cap-panel-raised)] p-2">
+          <div
+            key={seguro}
+            className="cap-stat-num cap-num cap-num-pop text-2xl leading-none"
+            style={{ color: 'var(--cap-glow)' }}
+          >
+            {seguro}
           </div>
-          <div className="text-base text-[var(--cap-dim)]">Seguras</div>
+          <div className="cap-mono mt-1 text-xs uppercase tracking-wider text-[var(--cap-dim)]">Seguras</div>
         </div>
-        <div>
-          <div className={`cap-mono cap-num text-3xl font-bold ${alert ? 'text-[var(--cap-warn)]' : 'text-[var(--cap-faint)]'}`}>{alert}</div>
-          <div className="text-base text-[var(--cap-dim)]">Em alerta</div>
+        <div className="rounded-xl border border-[var(--cap-border)] bg-[var(--cap-panel-raised)] p-2">
+          <div
+            key={alert}
+            className="cap-stat-num cap-num cap-num-pop text-2xl leading-none"
+            style={{ color: alert ? 'var(--cap-warn)' : 'var(--cap-faint)' }}
+          >
+            {alert}
+          </div>
+          <div className="cap-mono mt-1 text-xs uppercase tracking-wider text-[var(--cap-dim)]">Em alerta</div>
         </div>
-        <div>
-          <div className={`cap-mono cap-num text-3xl font-bold ${iso ? 'text-[var(--cap-danger)]' : 'text-[var(--cap-faint)]'}`}>{iso}</div>
-          <div className="text-base text-[var(--cap-dim)]">Isoladas</div>
+        <div className="rounded-xl border border-[var(--cap-border)] bg-[var(--cap-panel-raised)] p-2">
+          <div
+            key={iso}
+            className="cap-stat-num cap-num cap-num-pop text-2xl leading-none"
+            style={{ color: iso ? 'var(--cap-danger)' : 'var(--cap-faint)' }}
+          >
+            {iso}
+          </div>
+          <div className="cap-mono mt-1 text-xs uppercase tracking-wider text-[var(--cap-dim)]">Isoladas</div>
         </div>
+      </div>
+      <div className="cap-divider my-3" />
+      <div className="cap-mono mb-1.5 flex items-center justify-between text-[0.68rem] font-bold uppercase tracking-[0.14em] text-[var(--cap-faint)]">
+        <span>endpoints</span>
+        <span className="cap-num">{devices.length}</span>
+      </div>
+      <div className="cap-scroll-slim max-h-[176px] min-h-0 overflow-y-auto pr-1">
+        <ul className="cap-stagger space-y-1" aria-label="Dispositivos monitorados">
+          {devices.map((d) => (
+            <li
+              key={d.id}
+              className="cap-list-item flex items-center gap-2 rounded-lg px-1 py-1 transition-colors hover:bg-[rgba(143,196,242,0.1)]"
+            >
+              <span
+                className="cap-badge-soft min-w-0 flex-1"
+                style={{ '--badge-dot': DEVICE_DOT[d.status] } as CSSProperties}
+              >
+                <i aria-hidden />
+                <span className="truncate">{d.name}</span>
+              </span>
+              <span className="cap-mono cap-num shrink-0 text-xs font-bold text-[var(--cap-dim)]">
+                risco {d.threatScore}
+              </span>
+            </li>
+          ))}
+          {devices.length === 0 && (
+            <li className="cap-fade-in flex flex-col items-center gap-2 py-6 text-center">
+              <span className="flex h-12 w-12 items-center justify-center rounded-2xl border border-[var(--cap-border)] bg-[var(--cap-panel-raised)] shadow-[inset_0_2px_8px_rgba(16,49,92,0.07)]">
+                <MonitorSmartphone className="h-6 w-6 text-[var(--cap-faint)]" aria-hidden />
+              </span>
+              <p className="text-base font-bold text-[var(--cap-dim)]">Sem dispositivos na frota</p>
+              <p className="text-sm text-[var(--cap-faint)]">Os endpoints aparecem aqui assim que o agente conectar.</p>
+            </li>
+          )}
+        </ul>
       </div>
     </div>
   )

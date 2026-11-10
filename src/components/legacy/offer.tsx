@@ -43,7 +43,10 @@ export function OfferHeader({ onBuy }: { onBuy: () => void }) {
         <p className="mt-2 max-w-3xl text-base leading-relaxed text-[var(--cap-text)]">
           Cada coisa que você concluiu — Trilha, CTF, Sala Stealth, Celular, Laboratório, OSINT — roda sobre a
           <strong> plataforma CAPYBER Enterprise</strong>: a mesma tecnologia usada por exchanges, bancos e empresas
-          que não podem falhar. Você não vai comprá-la no escuro: você já a operou por dentro.
+          que não podem falhar. Você não vai comprá-la no escuro: você já a operou por dentro — todo este treinamento
+          existe justamente para você <strong>ver, na simulação, como o sistema funciona na vida real</strong> antes
+          de comprar. E, por ter concluído 100%, o <strong>desconto de conclusão LEGADO (−25% no 1º ano) está
+          garantido</strong>: preço bom de quem aprendeu usando o sistema de verdade.
         </p>
 
         <div className="mt-4 grid gap-4 lg:grid-cols-[1.4fr_1fr]">
@@ -101,6 +104,10 @@ export function OfferHeader({ onBuy }: { onBuy: () => void }) {
               <ShoppingCart className="mr-2 h-5 w-5" aria-hidden />
               Comprar agora (simulação)
             </Button>
+            <p className="mt-2 flex items-center justify-center gap-1.5 rounded-lg bg-[#21a44a]/10 px-2.5 py-1.5 text-center text-[0.75rem] font-bold text-[#1f9648]">
+              <BadgeCheck className="h-3.5 w-3.5 shrink-0" aria-hidden />
+              Treinamento 100% concluído · desconto de conclusão aplicado
+            </p>
             <p className="mt-2 text-center text-[0.7rem] font-bold uppercase tracking-wider text-[var(--cap-dim)]">
               Fluxo demonstrativo — nenhum pagamento real é cobrado
             </p>

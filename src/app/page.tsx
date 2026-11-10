@@ -34,6 +34,8 @@ import { ProjectDownload } from '@/components/download/project-download'
 import { markTutorialDone, onTutorialEvent, watchTutorialComplete } from '@/lib/tutorial-bus'
 import { CapShield, CapyBadge, GateSpiral } from '@/components/art'
 import { useLegacyProgress } from '@/lib/legacy'
+import { MenuMinButton, MenuHint, useMenuMin } from '@/components/menu-min'
+import { MobileBottomNav } from '@/components/mobile-nav'
 import { AuthProvider, useAuth } from '@/components/auth/guest-context'
 import { AuthGate } from '@/components/auth/auth-gate'
 import { UserMenu, type SafeUserLike } from '@/components/auth/user-menu'
@@ -249,6 +251,7 @@ function PageInner() {
   const [chatOpen, setChatOpen] = useState(false)
   const vigiaState = useVigia()
   const bootedRef = useRef(false)
+  const { menuMin, setMenuMin, toggleMenuMin } = useMenuMin()
 
   useViewMeta(view)
 
@@ -287,11 +290,13 @@ function PageInner() {
         window.location.hash = VIEW_IDS[idx]
       } else if (e.key.toLowerCase() === 'v') {
         vigia.toggle()
+      } else if (e.key.toLowerCase() === 'm') {
+        toggleMenuMin() // M: minimiza/mostra o menu do topo (tela livre)
       }
     }
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
-  }, [])
+  }, [toggleMenuMin])
 
   // conexão com o motor CAPYCORE
   useEffect(() => {
@@ -412,9 +417,11 @@ function PageInner() {
   // Portão de autenticação: splash de restauração → login profissional → dashboard
   if (!ready) {
     return (
-      <div className="cap-bg-grid flex min-h-screen flex-col items-center justify-center gap-4">
-        <GateSpiral size={72} spin title="Restaurando sessão" />
-        <p className="cap-mono text-base font-bold text-[var(--cap-text)]">Restaurando sessão segura…</p>
+      <div className="cap-bg-grid flex min-h-screen flex-col items-center justify-center gap-6">
+        <div className="cap-splash-halo">
+          <GateSpiral size={72} spin title="Restaurando sessão" />
+        </div>
+        <p className="cap-mono cap-fade-in text-base font-bold text-[var(--cap-text)]">Restaurando sessão segura…</p>
       </div>
     )
   }
@@ -424,7 +431,11 @@ function PageInner() {
   }
 
   return (
-    <div className="cap-bg-grid flex min-h-screen flex-col">
+    <div className="cap-bg-grid relative flex min-h-screen flex-col">
+      {/* orbes de luz ambiente (G02) — puramente decorativos */}
+      <div className="cap-orb cap-orb-a" aria-hidden />
+      <div className="cap-orb cap-orb-b" aria-hidden />
+
       {/* acessibilidade: pular direto para o conteúdo */}
       <a
         href="#conteudo-principal"
@@ -433,15 +444,30 @@ function PageInner() {
         Pular para o conteúdo
       </a>
 
-      <header className="sticky top-0 z-40 border-b-2 border-[var(--cap-border)] bg-[#f4f9ff]/90 backdrop-blur-md">
+      <header className="cap-glass-deep sticky top-0 z-40 border-b border-[var(--cap-border)]">
         <span className="cap-header-accent" aria-hidden />
-        <div className="mx-auto flex w-full max-w-[1560px] flex-wrap items-center gap-x-4 gap-y-2 px-3 py-2 sm:px-5">
-          <a href="#projeto" className="cap-skew-plate flex items-center gap-2.5 px-4 py-1.5" aria-label="Ir para a apresentação do CAPYBER">
-            <CapShield size={46} />
-            <span className="cap-logo text-[1.35rem] leading-none sm:text-[1.7rem]">CAPYBER</span>
+        <div
+          className={`mx-auto flex w-full max-w-[1560px] flex-wrap items-center gap-x-2.5 px-3 sm:gap-x-4 sm:px-5 ${
+            menuMin ? 'gap-y-1 py-1' : 'gap-y-2 py-2'
+          }`}
+        >
+          <a
+            href="#projeto"
+            className="cap-skew-plate flex items-center gap-2 px-3 py-1 sm:gap-2.5 sm:px-4"
+            aria-label="Ir para a apresentação do CAPYBER"
+          >
+            <CapShield size={menuMin ? 30 : 46} />
+            <span
+              className={`cap-logo hidden min-[480px]:inline leading-none ${menuMin ? 'text-[1.05rem]' : 'text-[1.35rem] sm:text-[1.7rem]'}`}
+            >
+              CAPYBER
+            </span>
           </a>
 
-          <nav className="order-3 w-full pb-1 sm:order-2 sm:w-auto" aria-label="Navegação principal">
+          <nav
+            className={`max-lg:hidden sm:order-2 sm:w-auto ${menuMin ? 'lg:hidden' : ''}`}
+            aria-label="Navegação principal"
+          >
             <div className="cap-nav-bar cap-nav-grid">
               {NAV.map((n, i) => (
                 <a
@@ -470,11 +496,13 @@ function PageInner() {
             </div>
           </nav>
 
-          <div className="order-2 ml-auto flex items-center gap-2 sm:order-3">
+          <div className="order-2 ml-auto flex items-center gap-1.5 sm:order-3 sm:gap-2">
+            {/* Tela Livre (opcional): minimiza o menu do topo e ganha espaço */}
+            <MenuMinButton min={menuMin} onToggle={toggleMenuMin} className="hidden sm:inline-flex" />
             <span
-              className={`hidden rounded-full border-2 px-2.5 py-1 text-base font-bold tracking-wide lg:inline-block ${
-                (stats?.defcon ?? 5) <= 2 ? 'cap-defcon-hot' : ''
-              }`}
+              className={`rounded-full border-2 px-2.5 py-1 text-base font-bold tracking-wide ${
+                menuMin ? 'hidden' : 'hidden lg:inline-block'
+              } ${(stats?.defcon ?? 5) <= 2 ? 'cap-defcon-hot' : ''}`}
               style={{ color: defcon.c, borderColor: `${defcon.c}88`, background: `${defcon.c}14` }}
               title="Nível de prontidão baseado nas ameaças ativas"
               data-tut="defcon-badge"
@@ -485,6 +513,8 @@ function PageInner() {
             <NotifyBell />
             <span
               className={`flex items-center gap-1.5 rounded-full border-2 px-2 py-1 text-base font-extrabold tracking-wide sm:px-3 ${
+                menuMin ? 'max-sm:hidden' : ''
+              } ${
                 connected
                   ? 'border-[#c76e00]/60 bg-gradient-to-b from-[#ffb24d] to-[#f5920b] text-[#10315c] shadow-[0_2px_10px_rgba(245,146,11,0.45)]'
                   : 'cap-blink border-[#7a0a18]/60 bg-gradient-to-b from-[#e0243a] to-[#b01226] text-white'
@@ -507,71 +537,74 @@ function PageInner() {
                 title="Sair do modo visitante e entrar com sua conta"
               >
                 <LogIn className="h-4 w-4" aria-hidden />
-                ENTRAR
+                <span className="hidden min-[480px]:inline">ENTRAR</span>
               </button>
             ) : null}
           </div>
         </div>
       </header>
 
-      <main id="conteudo-principal" tabIndex={-1} className="relative z-[1] mx-auto w-full max-w-[1560px] flex-1 px-2 pb-8 pt-4 sm:px-5 2xl:max-w-[1840px]">
-        {view === 'projeto' && (
-          <Overview
-            view={view}
-            onEnter={setView}
-            onOpenChat={() => setChatOpen(true)}
-            stats={stats}
-            events={events}
-            devices={devices}
-            connected={connected}
-          />
-        )}
+      <main id="conteudo-principal" tabIndex={-1} className="relative z-[1] mx-auto w-full max-w-[1560px] flex-1 px-2 pb-[calc(4.75rem+env(safe-area-inset-bottom))] pt-4 sm:px-5 lg:pb-8 2xl:max-w-[1840px]">
+        {/* transição cinematográfica entre visões (G08) */}
+        <div key={view} className="cap-view-enter">
+          {view === 'projeto' && (
+            <Overview
+              view={view}
+              onEnter={setView}
+              onOpenChat={() => setChatOpen(true)}
+              stats={stats}
+              events={events}
+              devices={devices}
+              connected={connected}
+            />
+          )}
 
-        {view === 'comando' && (
-          <div className="space-y-4">
-            <StatsBar stats={stats} connected={connected} />
+          {view === 'comando' && (
+            <div className="space-y-4">
+              <StatsBar stats={stats} connected={connected} />
 
-            <div className="grid gap-4 lg:grid-cols-3">
-              <div className="space-y-4 lg:col-span-2">
-                <div className="cap-panel relative overflow-hidden p-4">
-                  <h2 className="cap-heading mb-2">Mapa global de ameaças</h2>
-                  <Globe3D events={events} />
+              <div className="grid gap-4 lg:grid-cols-3">
+                <div className="space-y-4 lg:col-span-2">
+                  <div className="cap-panel cap-scanline relative overflow-hidden p-4">
+                    <h2 className="cap-heading mb-2">Mapa global de ameaças</h2>
+                    <Globe3D events={events} />
+                  </div>
+                  <AlertWorkbench event={selected} onGoPlan={goPlan} />
+                  <CopilotPanel events={events} devices={devices} connected={connected} />
                 </div>
-                <AlertWorkbench event={selected} onGoPlan={goPlan} />
-                <CopilotPanel events={events} devices={devices} connected={connected} />
+
+                <div className="flex min-h-0 flex-col">
+                  <ThreatFeed events={events} selectedId={selected?.id ?? null} onSelect={setSelected} />
+                </div>
               </div>
 
-              <div className="flex min-h-0 flex-col">
-                <ThreatFeed events={events} selectedId={selected?.id ?? null} onSelect={setSelected} />
+              <div className="grid gap-4 md:grid-cols-3">
+                <RadarPanel events={events} stats={stats} />
+                <OriginPanel stats={stats} />
+                <FleetMini devices={devices} />
               </div>
+
+              <AuditTrail audit={audit} />
             </div>
+          )}
 
-            <div className="grid gap-4 md:grid-cols-3">
-              <RadarPanel events={events} stats={stats} />
-              <OriginPanel stats={stats} />
-              <FleetMini devices={devices} />
-            </div>
-
-            <AuditTrail audit={audit} />
-          </div>
-        )}
-
-        {view === 'trilha' && <TrilhaView3D />}
-        {view === 'osint' && <OsintView />}
-        {view === 'livro' && <Book3DView />}
-        {view === 'pergaminho' && <ScrollView />}
-        {view === 'ctf' && <GhostCtf />}
-        {view === 'stealth' && <StealthView />}
-        {view === 'celular' && <PhoneDefense />}
-        {view === 'frota' && <FleetView devices={devices} />}
-        {view === 'lab' && <LabView onTriggered={() => (window.location.hash = 'comando')} />}
-        {view === 'plano' && <PlanView highlightRef={planRef} />}
-        {view === 'legado' && <LegacyView />}
+          {view === 'trilha' && <TrilhaView3D />}
+          {view === 'osint' && <OsintView />}
+          {view === 'livro' && <Book3DView />}
+          {view === 'pergaminho' && <ScrollView />}
+          {view === 'ctf' && <GhostCtf />}
+          {view === 'stealth' && <StealthView />}
+          {view === 'celular' && <PhoneDefense />}
+          {view === 'frota' && <FleetView devices={devices} />}
+          {view === 'lab' && <LabView onTriggered={() => (window.location.hash = 'comando')} />}
+          {view === 'plano' && <PlanView highlightRef={planRef} />}
+          {view === 'legado' && <LegacyView />}
+        </div>
       </main>
 
-      <footer className="relative z-[1] mt-auto border-t-2 border-[var(--cap-border)] bg-[#f4f9ff]/85 backdrop-blur-sm">
+      <footer className="cap-glass-deep-line relative z-[1] mt-auto border-t border-[var(--cap-border)]">
         <span className="cap-header-accent" aria-hidden style={{ bottom: 'auto', top: '-2px' }} />
-        <div className="mx-auto flex w-full max-w-[1560px] flex-wrap items-center gap-x-5 gap-y-3 px-3 py-3 sm:px-5">
+        <div className="mx-auto flex w-full max-w-[1560px] flex-wrap items-center gap-x-5 gap-y-3 px-3 pb-[calc(4.5rem+env(safe-area-inset-bottom))] pt-3 sm:px-5 lg:pb-3">
           <div className="cap-skew-plate flex min-w-0 items-center gap-3 px-4 py-2">
             <CapyBadge size={48} />
             <div className="min-w-0">
@@ -599,14 +632,20 @@ function PageInner() {
         </div>
       </footer>
 
-      <MascotChat open={chatOpen} onToggle={() => setChatOpen((o) => !o)} onGoPlan={goPlan} kbSize={KB_STATS.questionForms} hideLauncher={view === 'projeto'} />
+      <MascotChat open={chatOpen} onToggle={() => setChatOpen((o) => !o)} onGoPlan={goPlan} kbSize={KB_STATS.questionForms} />
+
+      {/* Navegação mobile: barra inferior fixa + gaveta "Mais" (só < lg) */}
+      <MobileBottomNav view={view} legacyUnlocked={legacy.unlocked} />
+
+      {/* Tela Livre: aviso recorrente "não consegue ver bem? minimize o menu" */}
+      <MenuHint view={view} menuMin={menuMin} onMinimize={() => setMenuMin(true)} />
 
       {/* Tutorial RPG guiado (Clique aqui e verás…) + botão flutuante de ajuda */}
       <RpgTutorial />
       <TutorialFab />
 
       {/* Kit PRO: paleta Ctrl+K, ajuda ?, notificações, voltar ao topo, boas-vindas */}
-      <CommandPalette />
+      <CommandPalette onToggleMenuMin={toggleMenuMin} />
       <ShortcutsHelp />
       <ScrollTopButton />
       <WelcomeToast name={user?.name ?? 'Operador'} guest={isGuest} />

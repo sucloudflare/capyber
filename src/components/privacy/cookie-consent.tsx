@@ -159,7 +159,7 @@ export function CookieConsent({ onOpenPrivacy }: { onOpenPrivacy?: () => void })
         aria-label="Consentimento de cookies"
         aria-describedby="capy-cookie-consent-text"
         className={cn(
-          'cap-panel fixed right-4 bottom-4 left-4 z-[60] p-4 shadow-2xl transition-all duration-300 ease-out sm:max-w-md',
+          'cap-panel fixed right-4 bottom-[calc(4.5rem+env(safe-area-inset-bottom))] left-4 z-[60] p-4 shadow-2xl transition-all duration-300 ease-out sm:bottom-4 sm:max-w-md',
           phase === 'leaving' ? 'translate-y-6 opacity-0' : 'cap-fade-in'
         )}
         onKeyDown={(e) => {

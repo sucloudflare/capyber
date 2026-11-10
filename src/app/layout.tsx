@@ -55,6 +55,8 @@ export const viewport: Viewport = {
   themeColor: '#eef5fe',
   width: 'device-width',
   initialScale: 1,
+  // iPhone/notch: permite 100dvh real e env(safe-area-inset-*) na navegação mobile
+  viewportFit: 'cover',
 }
 
 const jsonLd = [

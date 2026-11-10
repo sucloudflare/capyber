@@ -1,0 +1,668 @@
+     1→'use client'
+     2→
+     3→// CAPYBER — Legado: oferta da ferramenta após a montagem de carreira.
+     4→// O que o sistema faz → valor → cadastro de rede/dispositivos (demo) →
+     5→// compra simulada (checkout 3 passos) → onboarding de toda a empresa.
+     6→
+     7→import { useEffect, useMemo, useState } from 'react'
+     8→import { AnimatePresence, motion } from 'framer-motion'
+     9→import {
+    10→  BadgeCheck, Building2, Check, CheckCircle2, Copy, CreditCard, Cpu, Eye,
+    11→  FlaskConical, Gamepad2, Globe2, Laptop, Layers, Loader2, LockKeyhole,
+    12→  MonitorSmartphone, Network, QrCode, RadioTower, Server, ShieldCheck,
+    13→  ShoppingCart, Smartphone, Sparkles, UserPlus, Zap,
+    14→} from 'lucide-react'
+    15→import { Button } from '@/components/ui/button'
+    16→import { Input } from '@/components/ui/input'
+    17→import {
+    18→  readDevices, saveDevices, readLicense, saveLicense,
+    19→  readOnboarded, saveOnboarded, type LegacyDevice,
+    20→} from '@/lib/legacy'
+    21→
+    22→/* ───────────────────────── cabeçalho: valor + features ────────────────── */
+    23→
+    24→const FEATURES = [
+    25→  { icon: Cpu, title: 'Motor CAPYCORE em tempo real', desc: 'Kill chain viva, DEFCON dinâmico e resposta a ameaças em segundos — o mesmo motor que você viu reagir no Centro de Comando.' },
+    26→  { icon: RadioTower, title: 'VIGIA, copiloto de IA', desc: 'Narra, explica e sugere a próxima ação do analista. Cada alerta vira decisão em linguagem humana.' },
+    27→  { icon: Network, title: 'Frota de endpoints', desc: 'Notebooks, celulares, workstations e servidores sob um olhar só — foco no dispositivo, não no perímetro.' },
+    28→  { icon: Globe2, title: 'Superfície OSINT', desc: 'Varredura contínua do que a internet sabe sobre a sua empresa: pessoas, domínios e exposições.' },
+    29→  { icon: Gamepad2, title: 'Time treinado por dentro', desc: 'Trilha, CTF, Sala Stealth e Laboratório: onboarding de SOC que forma analista em semanas, não em anos.' },
+    30→  { icon: Layers, title: 'Plano 40 embutido', desc: '40 controles mapeados em MITRE ATT&CK, NIST CSF 2.0, CIS v8 e LGPD — auditoria pronta para o CISO.' },
+    31→]
+    32→
+    33→function fmtBRL(n: number) {
+    34→  return n.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL', maximumFractionDigits: 0 })
+    35→}
+    36→
+    37→export function OfferHeader({ onBuy }: { onBuy: () => void }) {
+    38→  return (
+    39→    <section id="legado-oferta" className="scroll-mt-24 space-y-4">
+    40→      <div className="cap-panel p-4 sm:p-6">
+    41→        <p className="text-[0.72rem] font-black uppercase tracking-[0.3em] text-[var(--cap-orange-deep)]">Agora que você terminou tudo…</p>
+    42→        <h2 className="cap-heading mt-1 text-2xl sm:text-3xl">Você pode comprar a ferramenta deste site</h2>
+    43→        <p className="mt-2 max-w-3xl text-base leading-relaxed text-[var(--cap-text)]">
+    44→          Cada coisa que você concluiu — Trilha, CTF, Sala Stealth, Celular, Laboratório, OSINT — roda sobre a
+    45→          <strong> plataforma CAPYBER Enterprise</strong>: a mesma tecnologia usada por exchanges, bancos e empresas
+    46→          que não podem falhar. Você não vai comprá-la no escuro: você já a operou por dentro — todo este treinamento
+    47→          existe justamente para você <strong>ver, na simulação, como o sistema funciona na vida real</strong> antes
+    48→          de comprar. E, por ter concluído 100%, o <strong>desconto de conclusão LEGADO (−25% no 1º ano) está
+    49→          garantido</strong>: preço bom de quem aprendeu usando o sistema de verdade.
+    50→        </p>
+    51→
+    52→        <div className="mt-4 grid gap-4 lg:grid-cols-[1.4fr_1fr]">
+    53→          {/* features */}
+    54→          <div className="grid gap-2.5 sm:grid-cols-2">
+    55→            {FEATURES.map((f, i) => (
+    56→              <motion.div
+    57→                key={f.title}
+    58→                initial={{ opacity: 0, y: 12 }} whileInView={{ opacity: 1, y: 0 }} viewport={{ once: true }}
+    59→                transition={{ delay: i * 0.06 }}
+    60→                className="cap-card-hover rounded-xl border-2 border-[var(--cap-border)] bg-[var(--cap-panel-raised)] p-3"
+    61→              >
+    62→                <p className="flex items-center gap-2 text-[0.95rem] font-extrabold text-[var(--cap-bright)]">
+    63→                  <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-[#dcebfd] text-[var(--cap-cyan)]">
+    64→                    <f.icon className="h-4.5 w-4.5 h-[18px] w-[18px]" aria-hidden />
+    65→                  </span>
+    66→                  {f.title}
+    67→                </p>
+    68→                <p className="mt-1 text-[0.85rem] leading-snug text-[var(--cap-text)]">{f.desc}</p>
+    69→              </motion.div>
+    70→            ))}
+    71→          </div>
+    72→
+    73→          {/* preço */}
+    74→          <div className="relative overflow-hidden rounded-2xl border-2 border-[var(--cap-orange)]/50 bg-gradient-to-b from-[#fff7ea] to-[var(--cap-panel-raised)] p-4 shadow-[0_10px_40px_rgba(245,146,11,0.18)] sm:p-5">
+    75→            <span className="absolute right-[-38px] top-4 rotate-45 rounded bg-[var(--cap-orange-deep)] px-10 py-1 text-[0.7rem] font-black tracking-widest text-white shadow-lg">
+    76→              LEGADO −25%
+    77→            </span>
+    78→            <p className="flex items-center gap-2 text-[0.75rem] font-black uppercase tracking-[0.22em] text-[var(--cap-orange-deep)]">
+    79→              <Sparkles className="h-4 w-4" aria-hidden /> CAPYBER Enterprise
+    80→            </p>
+    81→            <p className="mt-2 text-[0.85rem] font-semibold text-[var(--cap-text)]">
+    82→              Valor de mercado: <s className="opacity-70">R$ 27.600/ano</s>
+    83→            </p>
+    84→            <p className="text-[2.1rem] font-black leading-none text-[var(--cap-bright)] sm:text-3xl">
+    85→              {fmtBRL(11025)}
+    86→              <span className="text-base font-bold text-[var(--cap-text)]">/1º ano</span>
+    87→            </p>
+    88→            <p className="mt-1 text-[0.85rem] text-[var(--cap-text)]">
+    89→              depois {fmtBRL(14700)}/ano · ou {fmtBRL(1225)}/mês · frota 100+: sob consulta
+    90→            </p>
+    91→            <ul className="mt-3 space-y-1.5 text-[0.85rem] font-semibold text-[var(--cap-bright)]">
+    92→              {[
+    93→                'Dispositivos ilimitados no 1º ano',
+    94→                'VIGIA IA + Co-piloto incluídos',
+    95→                'Academia completa para o time (o que você acabou de fazer)',
+    96→                'Onboarding guiado da empresa em 1 dia',
+    97→              ].map((li) => (
+    98→                <li key={li} className="flex items-start gap-1.5">
+    99→                  <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-[#21a44a]" aria-hidden /> {li}
+   100→                </li>
+   101→              ))}
+   102→            </ul>
+   103→            <Button onClick={onBuy} className="cap-btn-primary mt-4 h-12 w-full text-base">
+   104→              <ShoppingCart className="mr-2 h-5 w-5" aria-hidden />
+   105→              Comprar agora (simulação)
+   106→            </Button>
+   107→            <p className="mt-2 flex items-center justify-center gap-1.5 rounded-lg bg-[#21a44a]/10 px-2.5 py-1.5 text-center text-[0.75rem] font-bold text-[#1f9648]">
+   108→              <BadgeCheck className="h-3.5 w-3.5 shrink-0" aria-hidden />
+   109→              Treinamento 100% concluído · desconto de conclusão aplicado
+   110→            </p>
+   111→            <p className="mt-2 text-center text-[0.7rem] font-bold uppercase tracking-wider text-[var(--cap-dim)]">
+   112→              Fluxo demonstrativo — nenhum pagamento real é cobrado
+   113→            </p>
+   114→          </div>
+   115→        </div>
+   116→      </div>
+   117→    </section>
+   118→  )
+   119→}
+   120→
+   121→/* ─────────────── cadastro de rede e dispositivos (demo interativo) ─────── */
+   122→
+   123→const DEVICE_TYPES: { id: LegacyDevice['type']; label: string; icon: typeof Laptop }[] = [
+   124→  { id: 'NOTEBOOK', label: 'Notebook', icon: Laptop },
+   125→  { id: 'CELULAR', label: 'Celular', icon: Smartphone },
+   126→  { id: 'WORKSTATION', label: 'Workstation', icon: MonitorSmartphone },
+   127→  { id: 'SERVIDOR', label: 'Servidor', icon: Server },
+   128→]
+   129→
+   130→const SAMPLE_DEVICES: LegacyDevice[] = [
+   131→  { id: 'demo-1', name: 'NB-DEV-07', type: 'NOTEBOOK' },
+   132→  { id: 'demo-2', name: 'CEL-FIN-12', type: 'CELULAR' },
+   133→  { id: 'demo-3', name: 'WS-SOC-03', type: 'WORKSTATION' },
+   134→  { id: 'demo-4', name: 'SRV-EXCH-01', type: 'SERVIDOR' },
+   135→]
+   136→
+   137→const REG_STEPS = [
+   138→  { icon: Network, title: '1 · Aponte para sua rede', desc: 'Instale o agente em qualquer máquina: ele descobre a rede sozinho em minutos.' },
+   139→  { icon: Eye, title: '2 · Deixe a descoberta agir', desc: 'O CAPYBER enumera hosts, sistemas e serviços — inclusive os esquecidos pela TI.' },
+   140→  { icon: UserPlus, title: '3 · Nomeie e agrupe', desc: 'Cada dispositivo entra numa frota com dono, política e criticidade próprios.' },
+   141→  { icon: ShieldCheck, title: '4 · Monitore e responda', desc: 'A partir daí: kill chain em tempo real, VIGIA narrando e playbook com um clique.' },
+   142→]
+   143→
+   144→export function DeviceRegistration() {
+   145→  // leitura única do storage na inicialização (componente é client-only)
+   146→  const [devices, setDevices] = useState<LegacyDevice[]>(() => readDevices())
+   147→  const [name, setName] = useState('')
+   148→  const [type, setType] = useState<LegacyDevice['type']>('NOTEBOOK')
+   149→
+   150→  const add = (d: LegacyDevice) => {
+   151→    setDevices((cur) => {
+   152→      const next = [...cur.filter((x) => x.id !== d.id), d].slice(0, 24)
+   153→      saveDevices(next)
+   154→      return next
+   155→    })
+   156→  }
+   157→
+   158→  const submit = () => {
+   159→    const clean = name.trim().toUpperCase().replace(/\s+/g, '-')
+   160→    if (!clean) return
+   161→    add({ id: `u-${Date.now()}`, name: clean.slice(0, 24), type })
+   162→    setName('')
+   163→  }
+   164→
+   165→  return (
+   166→    <section className="cap-panel p-4 sm:p-6">
+   167→      <h3 className="cap-heading flex items-center gap-2 text-xl sm:text-2xl">
+   168→        <Network className="h-6 w-6 text-[var(--cap-cyan)]" aria-hidden />
+   169→        Como cadastrar sua rede e dispositivos
+   170→      </h3>
+   171→      <p className="mt-1 max-w-3xl text-[0.95rem] leading-relaxed text-[var(--cap-text)]">
+   172→        Na plataforma real, o agente CAPYBER faz o trabalho pesado. Aqui, experimente o gesto essencial —
+   173→        registrar um dispositivo na frota protegida (fica salvo na sua sessão):
+   174→      </p>
+   175→
+   176→      <div className="mt-4 grid gap-4 lg:grid-cols-[1fr_1.2fr]">
+   177→        {/* passos */}
+   178→        <ol className="space-y-2.5">
+   179→          {REG_STEPS.map((s, i) => (
+   180→            <motion.li
+   181→              key={s.title}
+   182→              initial={{ opacity: 0, x: -14 }} whileInView={{ opacity: 1, x: 0 }} viewport={{ once: true }}
+   183→              transition={{ delay: i * 0.08 }}
+   184→              className="flex items-start gap-3 rounded-xl border-2 border-[var(--cap-border)] bg-[var(--cap-panel-raised)] p-3"
+   185→            >
+   186→              <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-[#dcebfd] text-[var(--cap-cyan)]">
+   187→                <s.icon className="h-5 w-5" aria-hidden />
+   188→              </span>
+   189→              <div>
+   190→                <p className="text-[0.95rem] font-extrabold text-[var(--cap-bright)]">{s.title}</p>
+   191→                <p className="text-[0.85rem] leading-snug text-[var(--cap-text)]">{s.desc}</p>
+   192→              </div>
+   193→            </motion.li>
+   194→          ))}
+   195→          <li className="rounded-xl border-2 border-dashed border-[var(--cap-border)] bg-[#f4f9ff] p-3 font-mono text-[0.8rem] text-[var(--cap-text)]">
+   196→            <span className="text-[#21a44a]">$</span> capy-agent --enroll cby://suaempresa
+   197→            <br /><span className="opacity-70">✓ agente conectado · 0 cliques extras</span>
+   198→          </li>
+   199→        </ol>
+   200→
+   201→        {/* demo interativa */}
+   202→        <div className="rounded-2xl border-2 border-[var(--cap-border)] bg-[var(--cap-panel-raised)] p-3 sm:p-4">
+   203→          <p className="text-[0.8rem] font-black uppercase tracking-[0.18em] text-[var(--cap-dim)]">Demo · registrar dispositivo</p>
+   204→          <div className="mt-2 flex flex-col gap-2 sm:flex-row">
+   205→            <Input
+   206→              value={name}
+   207→              onChange={(e) => setName(e.target.value)}
+   208→              onKeyDown={(e) => e.key === 'Enter' && submit()}
+   209→              placeholder="Ex.: NB-DEV-08"
+   210→              className="cap-input h-11 flex-1"
+   211→              aria-label="Nome do dispositivo"
+   212→              maxLength={24}
+   213→            />
+   214→            <select
+   215→              value={type}
+   216→              onChange={(e) => setType(e.target.value as LegacyDevice['type'])}
+   217→              className="cap-input h-11 rounded-md px-2 font-semibold"
+   218→              aria-label="Tipo do dispositivo"
+   219→            >
+   220→              {DEVICE_TYPES.map((t) => (
+   221→                <option key={t.id} value={t.id}>{t.label}</option>
+   222→              ))}
+   223→            </select>
+   224→            <Button onClick={submit} disabled={!name.trim()} className="cap-btn-primary h-11 shrink-0 disabled:opacity-50">
+   225→              <ShieldCheck className="mr-1 h-4 w-4" aria-hidden /> Registrar
+   226→            </Button>
+   227→          </div>
+   228→
+   229→          <div className="mt-2 flex items-center gap-2">
+   230→            <Button
+   231→              variant="ghost" size="sm"
+   232→              onClick={() => SAMPLE_DEVICES.forEach(add)}
+   233→              className="cap-btn-ghost h-9 px-2.5 text-[0.8rem] font-bold"
+   234→            >
+   235→              <Zap className="mr-1 h-4 w-4" aria-hidden /> Preencher frota de exemplo
+   236→            </Button>
+   237→            {devices.length > 0 && (
+   238→              <button
+   239→                onClick={() => { setDevices([]); saveDevices([]) }}
+   240→                className="text-[0.75rem] font-bold text-[var(--cap-dim)] underline-offset-2 hover:underline"
+   241→              >
+   242→                Limpar
+   243→              </button>
+   244→            )}
+   245→          </div>
+   246→
+   247→          <div className="mt-2 max-h-56 overflow-y-auto pr-1" role="list" aria-label="Frota registrada">
+   248→            {devices.length === 0 && (
+   249→              <p className="rounded-xl border-2 border-dashed border-[var(--cap-border)] p-4 text-center text-[0.85rem] text-[var(--cap-dim)]">
+   250→                Nenhum dispositivo registrado ainda. Registre o primeiro acima — na ferramenta real, esse passo é automático.
+   251→              </p>
+   252→            )}
+   253→            <AnimatePresence initial={false}>
+   254→              {devices.map((d) => {
+   255→                const t = DEVICE_TYPES.find((x) => x.id === d.type) ?? DEVICE_TYPES[0]
+   256→                return (
+   257→                  <motion.div
+   258→                    key={d.id}
+   259→                    layout
+   260→                    initial={{ opacity: 0, scale: 0.92 }} animate={{ opacity: 1, scale: 1 }} exit={{ opacity: 0, scale: 0.9 }}
+   261→                    className="mb-1.5 flex items-center gap-2 rounded-lg border border-[var(--cap-border)] bg-white/80 px-2.5 py-2"
+   262→                    role="listitem"
+   263→                  >
+   264→                    <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-[#dcebfd] text-[var(--cap-cyan)]">
+   265→                      <t.icon className="h-4 w-4" aria-hidden />
+   266→                    </span>
+   267→                    <div className="min-w-0">
+   268→                      <p className="truncate text-[0.85rem] font-extrabold text-[var(--cap-bright)]">{d.name}</p>
+   269→                      <p className="text-[0.7rem] text-[var(--cap-dim)]">{t.label}</p>
+   270→                    </div>
+   271→                    <span className="ml-auto flex items-center gap-1 rounded-full bg-[#21a44a]/10 px-2 py-0.5 text-[0.68rem] font-black text-[#1f9648]">
+   272→                      <span className="cap-dot-live" aria-hidden /> agente online
+   273→                    </span>
+   274→                  </motion.div>
+   275→                )
+   276→              })}
+   277→            </AnimatePresence>
+   278→          </div>
+   279→          {devices.length > 0 && (
+   280→            <p className="mt-1 text-right text-[0.75rem] font-bold text-[var(--cap-dim)]">
+   281→              Frota protegida: <strong className="text-[#1f9648]">{devices.length}</strong> dispositivo(s)
+   282→            </p>
+   283→          )}
+   284→        </div>
+   285→      </div>
+   286→    </section>
+   287→  )
+   288→}
+   289→
+   290→/* ──────────────────────── checkout simulado (3 passos) ─────────────────── */
+   291→
+   292→type PlanId = 'ANUAL' | 'MENSAL' | 'FROTA'
+   293→
+   294→const PLANS: { id: PlanId; label: string; price: string; note: string; best?: boolean }[] = [
+   295→  { id: 'ANUAL', label: 'Anual · Legado', price: fmtBRL(11025), note: '1º ano com −25% · depois R$ 14.700/ano', best: true },
+   296→  { id: 'MENSAL', label: 'Mensal', price: fmtBRL(1225), note: 'flexível · cancele quando quiser' },
+   297→  { id: 'FROTA', label: 'Frota 100+', price: 'Sob consulta', note: 'preço por dispositivo a partir de R$ 29/mês' },
+   298→]
+   299→
+   300→function genKey() {
+   301→  const seg = () => Math.random().toString(36).slice(2, 6).toUpperCase()
+   302→  return `CBY-ENT-${seg()}-${seg()}-${seg()}`
+   303→}
+   304→
+   305→/** QR "falso" determinístico — apenas ilustrativo (21×21). */
+   306→function FakePixQr() {
+   307→  const cells = useMemo(() => {
+   308→    const out: boolean[] = []
+   309→    let seed = 987654321
+   310→    for (let i = 0; i < 21 * 21; i++) {
+   311→      seed = (seed * 1103515245 + 12345) % 2147483648
+   312→      out.push((seed >> 16) % 2 === 1)
+   313→    }
+   314→    return out
+   315→  }, [])
+   316→  const isFinder = (r: number, c: number) => {
+   317→    const inBox = (r0: number, c0: number) => r >= r0 && r < r0 + 7 && c >= c0 && c < c0 + 7
+   318→    return inBox(0, 0) || inBox(0, 14) || inBox(14, 0)
+   319→  }
+   320→  return (
+   321→    <svg viewBox="0 0 21 21" className="h-40 w-40 rounded-lg border-4 border-white bg-white p-1 shadow-lg" role="img" aria-label="QR Code PIX simulado (ilustrativo)">
+   322→      {cells.map((on, i) => {
+   323→        const r = Math.floor(i / 21)
+   324→        const c = i % 21
+   325→        if (isFinder(r, c)) return null
+   326→        return on ? <rect key={i} x={c} y={r} width="1" height="1" fill="#10315c" /> : null
+   327→      })}
+   328→      {[[0, 0], [0, 14], [14, 0]].map(([r, c], i) => (
+   329→        <g key={i}>
+   330→          <rect x={c} y={r} width="7" height="7" fill="#10315c" />
+   331→          <rect x={c + 1} y={r + 1} width="5" height="5" fill="#fff" />
+   332→          <rect x={c + 2} y={r + 2} width="3" height="3" fill="#10315c" />
+   333→        </g>
+   334→      ))}
+   335→    </svg>
+   336→  )
+   337→}
+   338→
+   339→export function Checkout({ onDone }: { onDone: () => void }) {
+   340→  const [step, setStep] = useState(0)
+   341→  const [plan, setPlan] = useState<PlanId | null>(null)
+   342→  const [method, setMethod] = useState<'PIX' | 'CARTAO'>('PIX')
+   343→  const [processing, setProcessing] = useState(false)
+   344→  const [license, setLicense] = useState<string | null>(() => readLicense())
+   345→  const [copied, setCopied] = useState(false)
+   346→
+   347→  const confirmPayment = () => {
+   348→    setStep(2)
+   349→  }
+   350→
+   351→  const activate = () => {
+   352→    setProcessing(true)
+   353→    setTimeout(() => {
+   354→      const key = license ?? genKey()
+   355→      saveLicense(key)
+   356→      setLicense(key)
+   357→      setProcessing(false)
+   358→      onDone()
+   359→    }, 1700)
+   360→  }
+   361→
+   362→  const STEPS = ['Plano', 'Pagamento', 'Ativação']
+   363→  const pixCode = '00020126capyber.pix.simulacao5204000053039865802BR5909CAPYBER6009SAO PAULO62070503***6304C0PY'
+   364→
+   365→  return (
+   366→    <section id="legado-compra" className="cap-panel scroll-mt-24 p-4 sm:p-6">
+   367→      <h3 className="cap-heading flex items-center gap-2 text-xl sm:text-2xl">
+   368→        <CreditCard className="h-6 w-6 text-[var(--cap-cyan)]" aria-hidden />
+   369→        Como comprar
+   370→      </h3>
+   371→      <p className="mt-1 text-[0.95rem] text-[var(--cap-text)]">
+   372→        Fluxo completo de assinatura — <strong>100% simulado</strong> para demonstração. Nenhum dado real é enviado.
+   373→      </p>
+   374→
+   375→      {/* trilha de passos */}
+   376→      <ol className="mt-4 flex items-center gap-2" aria-label="Etapas da compra">
+   377→        {STEPS.map((s, i) => (
+   378→          <li key={s} className="flex flex-1 items-center gap-2">
+   379→            <span
+   380→              className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-[0.85rem] font-black ${
+   381→                i < step ? 'bg-[#21a44a] text-white' : i === step ? 'bg-[var(--cap-cyan)] text-white' : 'bg-[#dcebfd] text-[var(--cap-dim)]'
+   382→              }`}
+   383→            >
+   384→              {i < step ? <Check className="h-4 w-4" aria-hidden /> : i + 1}
+   385→            </span>
+   386→            <span className={`hidden text-[0.8rem] font-bold sm:inline ${i === step ? 'text-[var(--cap-bright)]' : 'text-[var(--cap-dim)]'}`}>{s}</span>
+   387→            {i < STEPS.length - 1 && <span className={`h-0.5 flex-1 rounded ${i < step ? 'bg-[#21a44a]' : 'bg-[var(--cap-border)]'}`} aria-hidden />}
+   388→          </li>
+   389→        ))}
+   390→      </ol>
+   391→
+   392→      <div className="mt-4 min-h-[280px]">
+   393→        {/* passo 1 — plano */}
+   394→        {step === 0 && (
+   395→          <div className="grid gap-2.5 sm:grid-cols-3">
+   396→            {PLANS.map((p) => (
+   397→              <button
+   398→                key={p.id}
+   399→                onClick={() => { setPlan(p.id); setTimeout(() => setStep(1), 250) }}
+   400→                className={`relative rounded-2xl border-2 p-4 text-left transition-all hover:-translate-y-0.5 ${
+   401→                  plan === p.id ? 'border-[var(--cap-cyan)] bg-[#eaf4ff] shadow-lg' : 'border-[var(--cap-border)] bg-[var(--cap-panel-raised)] hover:border-[var(--cap-cyan)]/50'
+   402→                }`}
+   403→              >
+   404→                {p.best && (
+   405→                  <span className="absolute -top-2.5 left-3 rounded-full bg-[var(--cap-orange-deep)] px-2 py-0.5 text-[0.62rem] font-black tracking-wider text-white">
+   406→                    RECOMENDADO
+   407→                  </span>
+   408→                )}
+   409→                <p className="text-[0.8rem] font-black uppercase tracking-wider text-[var(--cap-dim)]">{p.label}</p>
+   410→                <p className="mt-1 text-xl font-black text-[var(--cap-bright)] sm:text-2xl">{p.price}</p>
+   411→                <p className="mt-0.5 text-[0.78rem] text-[var(--cap-text)]">{p.note}</p>
+   412→              </button>
+   413→            ))}
+   414→          </div>
+   415→        )}
+   416→
+   417→        {/* passo 2 — pagamento */}
+   418→        {step === 1 && (
+   419→          <div className="grid gap-4 lg:grid-cols-[1fr_1fr]">
+   420→            <div>
+   421→              <div className="flex gap-2">
+   422→                {(['PIX', 'CARTAO'] as const).map((m) => (
+   423→                  <button
+   424→                    key={m}
+   425→                    onClick={() => setMethod(m)}
+   426→                    className={`flex min-h-[44px] flex-1 items-center justify-center gap-2 rounded-xl border-2 px-3 text-[0.9rem] font-extrabold transition-colors ${
+   427→                      method === m ? 'border-[var(--cap-cyan)] bg-[#eaf4ff] text-[var(--cap-bright)]' : 'border-[var(--cap-border)] text-[var(--cap-dim)] hover:text-[var(--cap-bright)]'
+   428→                    }`}
+   429→                    aria-pressed={method === m}
+   430→                  >
+   431→                    {m === 'PIX' ? <QrCode className="h-4 w-4" aria-hidden /> : <CreditCard className="h-4 w-4" aria-hidden />}
+   432→                    {m === 'PIX' ? 'PIX' : 'Cartão'}
+   433→                  </button>
+   434→                ))}
+   435→              </div>
+   436→
+   437→              {method === 'PIX' ? (
+   438→                <div className="mt-3 rounded-2xl border-2 border-[var(--cap-border)] bg-[var(--cap-panel-raised)] p-4">
+   439→                  <div className="flex flex-wrap items-center gap-4">
+   440→                    <FakePixQr />
+   441→                    <div className="min-w-0 flex-1">
+   442→                      <p className="text-[0.9rem] font-extrabold text-[var(--cap-bright)]">PIX copia e cola (simulado)</p>
+   443→                      <p className="mt-1 break-all rounded-lg bg-white/80 p-2 font-mono text-[0.7rem] text-[var(--cap-text)]">{pixCode}</p>
+   444→                      <Button
+   445→                        variant="outline"
+   446→                        onClick={() => { try { void navigator.clipboard?.writeText(pixCode) } catch { /* noop */ } setCopied(true); setTimeout(() => setCopied(false), 1500) }}
+   447→                        className="mt-2 h-10 text-[0.8rem] font-bold"
+   448→                      >
+   449→                        <Copy className="mr-1 h-4 w-4" aria-hidden /> {copied ? 'Copiado!' : 'Copiar código'}
+   450→                      </Button>
+   451→                    </div>
+   452→                  </div>
+   453→                </div>
+   454→              ) : (
+   455→                <div className="mt-3 grid gap-2 rounded-2xl border-2 border-[var(--cap-border)] bg-[var(--cap-panel-raised)] p-4">
+   456→                  <Input placeholder="Número do cartão — 0000 0000 0000 0000" className="cap-input h-11" inputMode="numeric" aria-label="Número do cartão (simulado)" />
+   457→                  <div className="grid grid-cols-2 gap-2">
+   458→                    <Input placeholder="Validade MM/AA" className="cap-input h-11" aria-label="Validade (simulada)" />
+   459→                    <Input placeholder="CVV 000" className="cap-input h-11" inputMode="numeric" aria-label="CVV (simulado)" />
+   460→                  </div>
+   461→                  <Input placeholder="Nome impresso no cartão" className="cap-input h-11" aria-label="Nome no cartão (simulado)" />
+   462→                  <p className="text-[0.72rem] font-bold uppercase tracking-wider text-[var(--cap-dim)]">Nada é enviado — é uma simulação</p>
+   463→                </div>
+   464→              )}
+   465→
+   466→              <div className="mt-3 flex flex-wrap gap-2">
+   467→                <Button variant="outline" onClick={() => setStep(0)} className="cap-btn-ghost h-11">Voltar</Button>
+   468→                <Button onClick={confirmPayment} className="cap-btn-primary h-11 flex-1 sm:flex-none">
+   469→                  <LockKeyhole className="mr-1 h-4 w-4" aria-hidden /> Confirmar pagamento (simulado)
+   470→                </Button>
+   471→              </div>
+   472→            </div>
+   473→
+   474→            {/* resumo */}
+   475→            <div className="rounded-2xl border-2 border-[var(--cap-border)] bg-gradient-to-b from-[#fff7ea] to-[var(--cap-panel-raised)] p-4">
+   476→              <p className="text-[0.75rem] font-black uppercase tracking-[0.2em] text-[var(--cap-dim)]">Resumo do pedido</p>
+   477→              <div className="mt-2 flex items-center justify-between text-[0.95rem] font-bold text-[var(--cap-bright)]">
+   478→                <span>CAPYBER Enterprise · {plan ?? 'ANUAL'}</span>
+   479→                <span>{plan === 'MENSAL' ? fmtBRL(1225) + '/mês' : plan === 'FROTA' ? 'Sob consulta' : fmtBRL(11025)}</span>
+   480→              </div>
+   481→              <ul className="mt-2 space-y-1 text-[0.8rem] text-[var(--cap-text)]">
+   482→                <li className="flex items-center gap-1.5"><CheckCircle2 className="h-3.5 w-3.5 text-[#21a44a]" aria-hidden /> Ativação imediata da licença</li>
+   483→                <li className="flex items-center gap-1.5"><CheckCircle2 className="h-3.5 w-3.5 text-[#21a44a]" aria-hidden /> Onboarding guiado no mesmo dia</li>
+   484→                <li className="flex items-center gap-1.5"><CheckCircle2 className="h-3.5 w-3.5 text-[#21a44a]" aria-hidden /> Academia CAPYBER para todo o time</li>
+   485→              </ul>
+   486→              <p className="mt-3 flex items-center gap-1.5 rounded-lg bg-[#21a44a]/10 px-2.5 py-1.5 text-[0.75rem] font-bold text-[#1f9648]">
+   487→                <LockKeyhole className="h-3.5 w-3.5" aria-hidden /> Ambiente de demonstração — dados ficam só no seu navegador
+   488→              </p>
+   489→            </div>
+   490→          </div>
+   491→        )}
+   492→
+   493→        {/* passo 3 — ativação */}
+   494→        {step === 2 && (
+   495→          <div className="mx-auto max-w-xl rounded-2xl border-2 border-[var(--cap-border)] bg-[var(--cap-panel-raised)] p-5 text-center sm:p-6">
+   496→            {processing && (
+   497→              <div className="py-6">
+   498→                <Loader2 className="mx-auto h-10 w-10 animate-spin text-[var(--cap-cyan)]" aria-hidden />
+   499→                <p className="mt-3 font-bold text-[var(--cap-bright)]">Ativando licença na nuvem CAPYBER…</p>
+   500→                <p className="text-[0.8rem] text-[var(--cap-dim)]">assinando certificado · provisionando tenant · liberando agente</p>
+   501→              </div>
+   502→            )}
+   503→            {!processing && !license && (
+   504→              <div className="py-6">
+   505→                <ShieldCheck className="mx-auto h-14 w-14 text-[var(--cap-cyan)]" aria-hidden />
+   506→                <h4 className="mt-2 text-xl font-black text-[var(--cap-bright)] sm:text-2xl">Pagamento aprovado (simulado)</h4>
+   507→                <p className="mx-auto mt-1 max-w-sm text-[0.9rem] text-[var(--cap-text)]">
+   508→                  Último passo: ativar a licença e provisionar o tenant da sua empresa na nuvem CAPYBER.
+   509→                </p>
+   510→                <Button onClick={activate} className="cap-btn-primary mt-4 h-12 px-6 text-base">
+   511→                  <Zap className="mr-2 h-5 w-5" aria-hidden /> Ativar licença agora
+   512→                </Button>
+   513→              </div>
+   514→            )}
+   515→            {!processing && license && (
+   516→              <motion.div initial={{ scale: 0.9, opacity: 0 }} animate={{ scale: 1, opacity: 1 }}>
+   517→                <CheckCircle2 className="mx-auto h-14 w-14 text-[#21a44a]" aria-hidden />
+   518→                <h4 className="mt-2 text-xl font-black text-[var(--cap-bright)] sm:text-2xl">Licença ativada!</h4>
+   519→                <p className="mt-1 text-[0.9rem] text-[var(--cap-text)]">Chave de licença (guarde-a — também fica salva no seu navegador):</p>
+   520→                <p className="mx-auto mt-2 inline-block rounded-xl border-2 border-dashed border-[#21a44a]/60 bg-[#21a44a]/10 px-4 py-2 font-mono text-base font-black tracking-wider text-[#1f9648]">
+   521→                  {license}
+   522→                </p>
+   523→                <div className="mt-4 flex flex-wrap justify-center gap-2">
+   524→                  <Button
+   525→                    onClick={() => document.getElementById('legado-empresa')?.scrollIntoView({ behavior: 'smooth', block: 'start' })}
+   526→                    className="cap-btn-primary h-11"
+   527→                  >
+   528→                    <Building2 className="mr-1.5 h-4 w-4" aria-hidden /> Colocar a empresa na ferramenta
+   529→                  </Button>
+   530→                </div>
+   531→              </motion.div>
+   532→            )}
+   533→          </div>
+   534→        )}
+   535→      </div>
+   536→    </section>
+   537→  )
+   538→}
+   539→
+   540→/* ──────────────────────── onboarding de toda a empresa ─────────────────── */
+   541→
+   542→const ONBOARD_STEPS = [
+   543→  { icon: Globe2, text: 'Domínio suaempresa.com.br verificado (TXT no DNS)' },
+   544→  { icon: UserPlus, text: 'Diretório importado — 38 colaboradores e grupos mapeados' },
+   545→  { icon: LockKeyhole, text: 'Políticas base aplicadas: MFA FIDO2 · USB OFF · Allowlist' },
+   546→  { icon: Laptop, text: 'Agente distribuído — 42/42 dispositivos com proteção ativa' },
+   547→  { icon: FlaskConical, text: 'Primeira varredura de superfície concluída — 0 surpresas críticas' },
+   548→]
+   549→
+   550→export function CompanyOnboarding({ devicesCount }: { devicesCount: number }) {
+   551→  const [started, setStarted] = useState(() => readOnboarded())
+   552→  const [done, setDone] = useState(() => (readOnboarded() ? ONBOARD_STEPS.length : 0))
+   553→  const finished = started && done >= ONBOARD_STEPS.length
+   554→
+   555→  useEffect(() => {
+   556→    if (!started) return
+   557→    if (done >= ONBOARD_STEPS.length) {
+   558→      saveOnboarded(true) // escrita em sistema externo (localStorage) — não é setState
+   559→      return
+   560→    }
+   561→    const t = setTimeout(
+   562→      () => setDone((d) => Math.min(ONBOARD_STEPS.length, d + 1)),
+   563→      done === 0 ? 350 : 1250,
+   564→    )
+   565→    return () => clearTimeout(t)
+   566→  }, [started, done])
+   567→
+   568→  return (
+   569→    <section id="legado-empresa" className="cap-panel scroll-mt-24 p-4 sm:p-6">
+   570→      <h3 className="cap-heading flex items-center gap-2 text-xl sm:text-2xl">
+   571→        <Building2 className="h-6 w-6 text-[var(--cap-cyan)]" aria-hidden />
+   572→        Colocar toda a empresa na ferramenta
+   573→      </h3>
+   574→      <p className="mt-1 max-w-3xl text-[0.95rem] leading-relaxed text-[var(--cap-text)]">
+   575→        Compra feita, é hora de trazer a operação inteira: identidades, dispositivos e políticas em um único onboarding guiado.
+   576→        {devicesCount > 0 && <> Os <strong>{devicesCount}</strong> dispositivos que você registrou acima entram automaticamente na contagem.</>}
+   577→      </p>
+   578→
+   579→      {!started && (
+   580→        <div className="mt-4 flex flex-col items-center gap-3 rounded-2xl border-2 border-dashed border-[var(--cap-border)] bg-[#f4f9ff] p-6 text-center">
+   581→          <p className="max-w-md text-[0.95rem] text-[var(--cap-text)]">
+   582→            O assistente conecta domínio, diretório, políticas e frota — o CISO acompanha tudo em uma tela.
+   583→          </p>
+   584→          <Button onClick={() => setStarted(true)} className="cap-btn-primary h-12 text-base">
+   585→            <Zap className="mr-2 h-5 w-5" aria-hidden /> Iniciar onboarding da empresa
+   586→          </Button>
+   587→        </div>
+   588→      )}
+   589→
+   590→      {started && (
+   591→        <div className="mt-4 grid gap-4 lg:grid-cols-[1.3fr_1fr]">
+   592→          <ol className="space-y-2" aria-label="Etapas do onboarding">
+   593→            {ONBOARD_STEPS.map((s, i) => {
+   594→              const state = i < done ? 'done' : i === done ? 'doing' : 'todo'
+   595→              return (
+   596→                <li
+   597→                  key={s.text}
+   598→                  className={`flex items-center gap-3 rounded-xl border-2 p-3 transition-colors ${
+   599→                    state === 'done' ? 'border-[#21a44a]/50 bg-[#21a44a]/[0.06]' : state === 'doing' ? 'border-[var(--cap-cyan)]/60 bg-[#eaf4ff]' : 'border-[var(--cap-border)] bg-[var(--cap-panel-raised)] opacity-60'
+   600→                  }`}
+   601→                  aria-current={state === 'doing' ? 'step' : undefined}
+   602→                >
+   603→                  <span className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-lg ${
+   604→                    state === 'done' ? 'bg-[#21a44a] text-white' : 'bg-[#dcebfd] text-[var(--cap-cyan)]'
+   605→                  }`}>
+   606→                    {state === 'done' ? <Check className="h-5 w-5" aria-hidden /> : state === 'doing' ? <Loader2 className="h-5 w-5 animate-spin" aria-hidden /> : <s.icon className="h-5 w-5" aria-hidden />}
+   607→                  </span>
+   608→                  <span className="text-[0.9rem] font-bold text-[var(--cap-bright)]">{s.text}</span>
+   609→                </li>
+   610→              )
+   611→            })}
+   612→          </ol>
+   613→
+   614→          <div className={`rounded-2xl border-2 p-4 transition-colors ${finished ? 'border-[#21a44a]/50 bg-gradient-to-b from-[#f0fff4] to-[var(--cap-panel-raised)]' : 'border-[var(--cap-border)] bg-[var(--cap-panel-raised)]'}`}>
+   615→            <p className="text-[0.75rem] font-black uppercase tracking-[0.2em] text-[var(--cap-dim)]">Painel do CISO</p>
+   616→            {finished ? (
+   617→              <motion.div initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }}>
+   618→                <p className="mt-2 flex items-center gap-2 text-lg font-black text-[var(--cap-bright)]">
+   619→                  <BadgeCheck className="h-6 w-6 text-[#21a44a]" aria-hidden /> Frota protegida
+   620→                </p>
+   621→                {/* gauge risco */}
+   622→                <div className="mt-3">
+   623→                  <div className="flex items-baseline justify-between text-[0.8rem] font-bold text-[var(--cap-text)]">
+   624→                    <span>Risco de superfície</span>
+   625→                    <span className="text-[#1f9648]">92% → 8%</span>
+   626→                  </div>
+   627→                  <div className="mt-1 h-3 overflow-hidden rounded-full bg-[#dcebfd]">
+   628→                    <motion.div
+   629→                      className="h-full rounded-full bg-gradient-to-r from-[#21a44a] to-[#4ade80]"
+   630→                      initial={{ width: '92%' }} animate={{ width: '8%' }} transition={{ duration: 1.6, ease: 'easeOut' }}
+   631→                    />
+   632→                  </div>
+   633→                </div>
+   634→                <div className="mt-3 grid grid-cols-3 gap-2 text-center">
+   635→                  {[
+   636→                    { k: 'Dispositivos', v: String(42 + devicesCount) },
+   637→                    { k: 'MTTD', v: '4 min' },
+   638→                    { k: 'Cobertura', v: '100%' },
+   639→                  ].map((s) => (
+   640→                    <div key={s.k} className="rounded-xl bg-white/80 p-2">
+   641→                      <p className="text-[0.65rem] font-bold uppercase tracking-wider text-[var(--cap-dim)]">{s.k}</p>
+   642→                      <p className="text-base font-black text-[var(--cap-bright)]">{s.v}</p>
+   643→                    </div>
+   644→                  ))}
+   645→                </div>
+   646→                <div className="mt-3 flex flex-wrap gap-2">
+   647→                  <a href="#comando" className="cap-btn-primary inline-flex h-11 items-center px-4 text-[0.9rem] font-bold">
+   648→                    Abrir Centro de Comando
+   649→                  </a>
+   650→                  <a href="#frota" className="cap-btn-ghost inline-flex h-11 items-center px-4 text-[0.9rem] font-bold">
+   651→                    Ver Frota
+   652→                  </a>
+   653→                </div>
+   654→              </motion.div>
+   655→            ) : (
+   656→              <div className="flex h-full min-h-[180px] flex-col items-center justify-center gap-2 text-center">
+   657→                <Loader2 className="h-8 w-8 animate-spin text-[var(--cap-cyan)]" aria-hidden />
+   658→                <p className="text-[0.85rem] font-bold text-[var(--cap-text)]">Provisionando tenant corporativo…</p>
+   659→                <p className="text-[0.75rem] text-[var(--cap-dim)]">{done}/{ONBOARD_STEPS.length} etapas concluídas</p>
+   660→              </div>
+   661→            )}
+   662→          </div>
+   663→        </div>
+   664→      )}
+   665→    </section>
+   666→  )
+   667→}
+   668→

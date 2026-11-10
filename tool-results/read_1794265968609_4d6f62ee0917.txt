@@ -1,0 +1,1402 @@
+     1→     1→'use client'
+     2→     2→
+     3→     3→// CAPYBER — Visão OSINT: recon automático com cadeia de dados em 3D.
+     4→     4→// Consome /api/osint/scan (NDJSON em streaming) e alimenta o mapa 3D
+     5→     5→// em tempo real: nós nascem perto da entidade que os originou, com
+     6→     6→// pulsos de dados percorrendo as conexões. Inspector completo (tabela/JSON
+     7→     7→// sem truncamento), tela cheia, zoom de câmera e layout responsivo
+     8→     8→// (rail de módulos + grafo + inspector; no mobile: busca fixa, abas e
+     9→     9→// inspector em bottom sheet).
+    10→    10→
+    11→    11→import dynamic from 'next/dynamic'
+    12→    12→import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+    13→    13→import { markLegacy } from '@/lib/legacy'
+    14→    14→import {
+    15→    15→  BadgeCheck,
+    16→    16→  Braces,
+    17→    17→  ChevronDown,
+    18→    18→  ChevronLeft,
+    19→    19→  ChevronRight,
+    20→    20→  ChevronUp,
+    21→    21→  CircleStop,
+    22→    22→  Clock,
+    23→    23→  Copy,
+    24→    24→  Crosshair,
+    25→    25→  Download,
+    26→    26→  ExternalLink,
+    27→    27→  FileJson,
+    28→    28→  Globe2,
+    29→    29→  Layers,
+    30→    30→  Loader2,
+    31→    31→  Maximize2,
+    32→    32→  Minimize2,
+    33→    33→  Network,
+    34→    34→  Radar,
+    35→    35→  Search,
+    36→    36→  Table2,
+    37→    37→  X,
+    38→    38→  ZoomIn,
+    39→    39→  ZoomOut,
+    40→    40→} from 'lucide-react'
+    41→    41→import { Button } from '@/components/ui/button'
+    42→    42→import { Drawer, DrawerContent, DrawerDescription, DrawerHeader, DrawerTitle } from '@/components/ui/drawer'
+    43→    43→import { Input } from '@/components/ui/input'
+    44→    44→import { ScrollArea } from '@/components/ui/scroll-area'
+    45→    45→import { Skeleton } from '@/components/ui/skeleton'
+    46→    46→import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs'
+    47→    47→import { useToast } from '@/hooks/use-toast'
+    48→    48→import { GateSpiral } from '@/components/art'
+    49→    49→import { Safe3DBoundary } from '@/components/safe3d'
+    50→    50→import { cn } from '@/lib/utils'
+    51→    51→import {
+    52→    52→  OSINT_MODULES,
+    53→    53→  OSINT_TYPE_COLOR,
+    54→    54→  OSINT_TYPE_LABEL,
+    55→    55→  guessTargetKind,
+    56→    56→  type OsintEdge,
+    57→    57→  type OsintEvent,
+    58→    58→  type OsintNode,
+    59→    59→  type OsintType,
+    60→    60→} from '@/lib/osint-modules'
+    61→    61→import type { Osint3DApi } from '@/components/osint3d-canvas'
+    62→    62→
+    63→    63→const OsintCanvas = dynamic(() => import('@/components/osint3d-canvas'), {
+    64→    64→  ssr: false,
+    65→    65→  loading: () => (
+    66→    66→    <div className="absolute inset-0 flex flex-col items-center justify-center gap-3">
+    67→    67→      <GateSpiral size={56} spin title="Abrindo grafo OSINT" />
+    68→    68→      <p className="text-base font-bold text-[#7cb6ec]">Preparando o mapa 3D…</p>
+    69→    69→    </div>
+    70→    70→  ),
+    71→    71→})
+    72→    72→
+    73→    73→type ModuleStatus = 'idle' | 'running' | 'done' | 'error' | 'empty'
+    74→    74→interface ModuleState {
+    75→    75→  status: ModuleStatus
+    76→    76→  info?: string
+    77→    77→}
+    78→    78→
+    79→    79→const EXAMPLES = ['torproject.org', 'registro.br', '8.8.8.8', '@torvalds']
+    80→    80→
+    81→    81→const GROUP_ORDER: OsintType[] = [
+    82→    82→  'subdominio', 'ip', 'dns', 'asn', 'geo', 'org', 'whois', 'email',
+    83→    83→  'breach', 'usuario', 'repo', 'dork', 'url',
+    84→    84→]
+    85→    85→
+    86→    86→type MetaVal = string | number | boolean | null
+    87→    87→
+    88→    88→function fmtMetaKey(k: string): string {
+    89→    89→  return k.replace(/_/g, ' ').replace(/^./, (c) => c.toUpperCase())
+    90→    90→}
+    91→    91→
+    92→    92→function fmtMetaVal(v: MetaVal): string {
+    93→    93→  if (v === null) return '—'
+    94→    94→  if (typeof v === 'boolean') return v ? 'sim' : 'não'
+    95→    95→  if (typeof v === 'number') return v.toLocaleString('pt-BR')
+    96→    96→  return v
+    97→    97→}
+    98→    98→
+    99→    99→/** Chaves internas usadas como botões/links, não exibidas na tabela de metadados. */
+   100→   100→function isLinkKey(k: string): boolean {
+   101→   101→  return k === 'url_bing' || k === 'url_ddg' || /^link_\d+_(nome|url)$/.test(k)
+   102→   102→}
+   103→   103→
+   104→   104→/** Valor de metadado que é uma URL http(s) → vira link clicável. */
+   105→   105→function isHttpUrl(v: string): boolean {
+   106→   106→  return /^https?:\/\/\S+$/i.test(v)
+   107→   107→}
+   108→   108→
+   109→   109→/** Media query SSR-safe (começa falso e sincroniza no cliente). */
+   110→   110→function useMediaQuery(query: string): boolean {
+   111→   111→  const [matches, setMatches] = useState(false)
+   112→   112→  useEffect(() => {
+   113→   113→    const mq = window.matchMedia(query)
+   114→   114→    const update = (): void => setMatches(mq.matches)
+   115→   115→    update()
+   116→   116→    mq.addEventListener('change', update)
+   117→   117→    return () => mq.removeEventListener('change', update)
+   118→   118→  }, [query])
+   119→   119→  return matches
+   120→   120→}
+   121→   121→
+   122→   122→/* ============ tela cheia (nativa com fallback webkit/CSS) ============ */
+   123→   123→
+   124→   124→type FsElement = HTMLElement & { webkitRequestFullscreen?: () => Promise<void> | void }
+   125→   125→type FsDocument = Document & {
+   126→   126→  webkitFullscreenElement?: Element | null
+   127→   127→  webkitExitFullscreen?: () => Promise<void> | void
+   128→   128→}
+   129→   129→
+   130→   130→function fsElementNow(): Element | null {
+   131→   131→  const d = document as FsDocument
+   132→   132→  return d.fullscreenElement ?? d.webkitFullscreenElement ?? null
+   133→   133→}
+   134→   134→
+   135→   135→/* ============ ilustração de estado vazio (lupa sobre globo, SVG inline) ============ */
+   136→   136→
+   137→   137→function EmptyStateArt(): React.ReactElement {
+   138→   138→  return (
+   139→   139→    <svg viewBox="0 0 120 120" className="h-28 w-28 text-[#2b5e93]" role="img" aria-label="Lupa sobre um globo">
+   140→   140→      <g fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round">
+   141→   141→        {/* globo */}
+   142→   142→        <circle cx="52" cy="52" r="33" />
+   143→   143→        <ellipse cx="52" cy="52" rx="14" ry="33" />
+   144→   144→        <path d="M19 52h66" />
+   145→   145→        <path d="M27 35h50" opacity="0.55" />
+   146→   146→        <path d="M27 69h50" opacity="0.55" />
+   147→   147→        {/* lupa */}
+   148→   148→        <circle cx="83" cy="83" r="17" className="text-[#37c0fb]" stroke="currentColor" />
+   149→   149→        <path d="M95.5 95.5l11 11" className="text-[#37c0fb]" stroke="currentColor" strokeWidth="4.5" />
+   150→   150→      </g>
+   151→   151→    </svg>
+   152→   152→  )
+   153→   153→}
+   154→   154→
+   155→   155→/* ============ linha de metadado — valor COMPLETO, sem truncamento ============ */
+   156→   156→
+   157→   157→function MetaRow({ k, v, onCopy }: { k: string; v: MetaVal; onCopy: (text: string, title: string) => void }) {
+   158→   158→  const display = fmtMetaVal(v)
+   159→   159→  const isUrl = typeof v === 'string' && isHttpUrl(v)
+   160→   160→  return (
+   161→   161→    <div className="group/row flex items-start justify-between gap-2 px-2.5 py-2">
+   162→   162→      <dt className="w-[38%] shrink-0 break-all pt-px text-[0.8rem] font-bold uppercase tracking-wide text-[var(--cap-dim)]">
+   163→   163→        {fmtMetaKey(k)}
+   164→   164→      </dt>
+   165→   165→      <dd className="min-w-0 flex-1">
+   166→   166→        {isUrl ? (
+   167→   167→          <a
+   168→   168→            href={v}
+   169→   169→            target="_blank"
+   170→   170→            rel="noopener noreferrer external"
+   171→   171→            className="cap-mono block break-all text-[0.85rem] text-[var(--cap-cyan)] underline decoration-dotted underline-offset-2"
+   172→   172→          >
+   173→   173→            {display}
+   174→   174→          </a>
+   175→   175→        ) : (
+   176→   176→          <span className="cap-mono block whitespace-pre-wrap break-all text-left text-[0.85rem] leading-relaxed text-[var(--cap-text)]">
+   177→   177→            {display}
+   178→   178→          </span>
+   179→   179→        )}
+   180→   180→      </dd>
+   181→   181→      <button
+   182→   182→        type="button"
+   183→   183→        onClick={() => onCopy(display, `Campo “${fmtMetaKey(k)}” copiado`)}
+   184→   184→        className="mt-0.5 shrink-0 opacity-0 transition-opacity focus-visible:opacity-100 group-hover/row:opacity-100"
+   185→   185→        aria-label={`Copiar valor do campo ${fmtMetaKey(k)}`}
+   186→   186→        title="Copiar campo"
+   187→   187→      >
+   188→   188→        <Copy className="h-3.5 w-3.5 text-[var(--cap-dim)] transition-colors hover:text-[var(--cap-cyan)]" aria-hidden />
+   189→   189→      </button>
+   190→   190→    </div>
+   191→   191→  )
+   192→   192→}
+   193→   193→
+   194→   194→/* ============ inspector completo do nó (tabela | JSON) ============ */
+   195→   195→
+   196→   196→function InspectorContent({ node, onCopy }: { node: OsintNode; onCopy: (text: string, title: string) => void }) {
+   197→   197→  const [tab, setTab] = useState<'tabela' | 'json'>('tabela')
+   198→   198→  const [expanded, setExpanded] = useState(false)
+   199→   199→
+   200→   200→  const metaEntries = useMemo(() => Object.entries(node.meta ?? {}), [node])
+   201→   201→  const tableEntries = useMemo(() => metaEntries.filter(([k]) => !isLinkKey(k)), [metaEntries])
+   202→   202→  const linkRows = useMemo(
+   203→   203→    () =>
+   204→   204→      metaEntries
+   205→   205→        .filter(([k, v]) => /^link_\d+_nome$/.test(k) && typeof v === 'string')
+   206→   206→        .map(([k, v]) => {
+   207→   207→          const idx = k.match(/\d+/)?.[0]
+   208→   208→          const url = node.meta?.[`link_${idx}_url`]
+   209→   209→          return typeof url === 'string' ? { name: String(v), url } : null
+   210→   210→        })
+   211→   211→        .filter((x): x is { name: string; url: string } => x !== null),
+   212→   212→    [metaEntries, node],
+   213→   213→  )
+   214→   214→  const json = useMemo(() => JSON.stringify(node, null, 2), [node])
+   215→   215→
+   216→   216→  return (
+   217→   217→    <div className="space-y-3">
+   218→   218→      {/* identidade do nó */}
+   219→   219→      <div className="flex items-start gap-2">
+   220→   220→        <span
+   221→   221→          className="mt-1 inline-block h-3.5 w-3.5 shrink-0 rounded-full"
+   222→   222→          style={{ background: OSINT_TYPE_COLOR[node.type] }}
+   223→   223→          aria-hidden
+   224→   224→        />
+   225→   225→        <div className="min-w-0 flex-1">
+   226→   226→          <p className="text-[0.85rem] font-extrabold uppercase tracking-wider text-[var(--cap-cyan)]">
+   227→   227→            {OSINT_TYPE_LABEL[node.type]}
+   228→   228→          </p>
+   229→   229→          <p className="cap-mono break-all text-[1.05rem] font-bold text-[var(--cap-bright)]">{node.label}</p>
+   230→   230→          {node.value !== node.label && (
+   231→   231→            <p className="cap-mono mt-1 break-all whitespace-pre-wrap text-[0.9rem] text-[var(--cap-text)]">{node.value}</p>
+   232→   232→          )}
+   233→   233→          <p className="mt-1 text-[0.8rem] text-[var(--cap-dim)]">
+   234→   234→            origem: <span className="font-bold">{node.source}</span> · salto {node.depth}
+   235→   235→          </p>
+   236→   236→        </div>
+   237→   237→      </div>
+   238→   238→
+   239→   239→      {/* alternância Tabela | JSON + Expandir tudo */}
+   240→   240→      <div className="flex flex-wrap items-center gap-1.5">
+   241→   241→        <div
+   242→   242→          className="flex overflow-hidden rounded border-2 border-[var(--cap-border)]"
+   243→   243→          role="group"
+   244→   244→          aria-label="Modo de visualização dos dados do nó"
+   245→   245→        >
+   246→   246→          <button
+   247→   247→            type="button"
+   248→   248→            onClick={() => setTab('tabela')}
+   249→   249→            aria-pressed={tab === 'tabela'}
+   250→   250→            className={cn(
+   251→   251→              'flex items-center gap-1 px-2.5 py-1 text-[0.8rem] font-bold transition-colors',
+   252→   252→              tab === 'tabela'
+   253→   253→                ? 'bg-[var(--cap-cyan)] text-[#04101f]'
+   254→   254→                : 'bg-transparent text-[var(--cap-dim)] hover:text-[var(--cap-cyan)]',
+   255→   255→            )}
+   256→   256→          >
+   257→   257→            <Table2 className="h-3.5 w-3.5" aria-hidden /> Tabela
+   258→   258→          </button>
+   259→   259→          <button
+   260→   260→            type="button"
+   261→   261→            onClick={() => setTab('json')}
+   262→   262→            aria-pressed={tab === 'json'}
+   263→   263→            className={cn(
+   264→   264→              'flex items-center gap-1 border-l-2 border-[var(--cap-border)] px-2.5 py-1 text-[0.8rem] font-bold transition-colors',
+   265→   265→              tab === 'json'
+   266→   266→                ? 'bg-[var(--cap-cyan)] text-[#04101f]'
+   267→   267→                : 'bg-transparent text-[var(--cap-dim)] hover:text-[var(--cap-cyan)]',
+   268→   268→            )}
+   269→   269→          >
+   270→   270→            <Braces className="h-3.5 w-3.5" aria-hidden /> JSON
+   271→   271→          </button>
+   272→   272→        </div>
+   273→   273→        {tab === 'tabela' && tableEntries.length > 0 && (
+   274→   274→          <Button
+   275→   275→            type="button"
+   276→   276→            size="sm"
+   277→   277→            variant="outline"
+   278→   278→            className="ml-auto h-8"
+   279→   279→            onClick={() => setExpanded((v) => !v)}
+   280→   280→            aria-expanded={expanded}
+   281→   281→            title={expanded ? 'Voltar à lista com rolagem' : 'Mostrar todos os campos sem rolagem interna'}
+   282→   282→          >
+   283→   283→            {expanded ? <ChevronUp className="mr-1 h-4 w-4" aria-hidden /> : <ChevronDown className="mr-1 h-4 w-4" aria-hidden />}
+   284→   284→            {expanded ? 'Recolher' : 'Expandir tudo'}
+   285→   285→          </Button>
+   286→   286→        )}
+   287→   287→      </div>
+   288→   288→
+   289→   289→      {tab === 'tabela' ? (
+   290→   290→        <>
+   291→   291→          {tableEntries.length > 0 ? (
+   292→   292→            <div
+   293→   293→              className="cap-scroll-slim overflow-y-auto rounded border-2 border-[var(--cap-border)]"
+   294→   294→              style={expanded ? undefined : { maxHeight: 340 }}
+   295→   295→            >
+   296→   296→              <dl className="divide-y divide-[var(--cap-border)]">
+   297→   297→                {tableEntries.map(([k, v]) => (
+   298→   298→                  <MetaRow key={k} k={k} v={v} onCopy={onCopy} />
+   299→   299→                ))}
+   300→   300→              </dl>
+   301→   301→            </div>
+   302→   302→          ) : (
+   303→   303→            <p className="rounded border-2 border-dashed border-[var(--cap-border)] p-3 text-center text-[0.85rem] text-[var(--cap-dim)]">
+   304→   304→              Este nó não possui campos adicionais — os dados identificados estão acima.
+   305→   305→            </p>
+   306→   306→          )}
+   307→   307→
+   308→   308→          {linkRows.length > 0 && (
+   309→   309→            <div>
+   310→   310→              <p className="mb-1 text-[0.8rem] font-extrabold uppercase tracking-wider text-[var(--cap-dim)]">
+   311→   311→                Links relacionados
+   312→   312→              </p>
+   313→   313→              <div className="overflow-hidden rounded border-2 border-[var(--cap-border)]">
+   314→   314→                {linkRows.map((l) => (
+   315→   315→                  <a
+   316→   316→                    key={l.url}
+   317→   317→                    href={l.url}
+   318→   318→                    target="_blank"
+   319→   319→                    rel="noopener noreferrer external"
+   320→   320→                    className="flex items-start justify-between gap-2 border-b border-[var(--cap-border)] p-2.5 transition-colors last:border-b-0 hover:bg-[var(--cap-panel-raised)]"
+   321→   321→                  >
+   322→   322→                    <span className="min-w-0">
+   323→   323→                      <span className="block break-all text-[0.85rem] font-bold text-[var(--cap-text)]">{l.name}</span>
+   324→   324→                      <span className="cap-mono block break-all text-[0.75rem] text-[var(--cap-cyan)]">{l.url}</span>
+   325→   325→                    </span>
+   326→   326→                    <ExternalLink className="mt-0.5 h-4 w-4 shrink-0 text-[var(--cap-dim)]" aria-hidden />
+   327→   327→                  </a>
+   328→   328→                ))}
+   329→   329→              </div>
+   330→   330→            </div>
+   331→   331→          )}
+   332→   332→        </>
+   333→   333→      ) : (
+   334→   334→        <div className="space-y-2">
+   335→   335→          <Button type="button" size="sm" variant="outline" onClick={() => onCopy(json, 'JSON copiado')}>
+   336→   336→            <Copy className="mr-1 h-4 w-4" aria-hidden /> Copiar JSON
+   337→   337→          </Button>
+   338→   338→          <pre className="cap-mono cap-scroll-slim max-h-[420px] overflow-auto rounded border-2 border-[var(--cap-border)] bg-[#0a1a2e] p-3 text-[0.78rem] leading-relaxed text-[#cfe6ff]">
+   339→   339→            <code className="block w-max min-w-full whitespace-pre">{json}</code>
+   340→   340→          </pre>
+   341→   341→        </div>
+   342→   342→      )}
+   343→   343→
+   344→   344→      {/* ações do nó */}
+   345→   345→      <div className="flex flex-wrap gap-1.5">
+   346→   346→        {node.url && (
+   347→   347→          <a href={node.url} target="_blank" rel="noopener noreferrer external">
+   348→   348→            <Button size="sm" variant="outline">
+   349→   349→              <ExternalLink className="mr-1 h-4 w-4" aria-hidden />
+   350→   350→              Abrir origem
+   351→   351→            </Button>
+   352→   352→          </a>
+   353→   353→        )}
+   354→   354→        {node.type === 'dork' && (
+   355→   355→          <>
+   356→   356→            <a href={node.url} target="_blank" rel="noopener noreferrer external">
+   357→   357→              <Button size="sm">Executar no Google</Button>
+   358→   358→            </a>
+   359→   359→            {node.meta?.url_bing && (
+   360→   360→              <a href={String(node.meta.url_bing)} target="_blank" rel="noopener noreferrer external">
+   361→   361→                <Button size="sm" variant="outline">Bing</Button>
+   362→   362→              </a>
+   363→   363→            )}
+   364→   364→            {node.meta?.url_ddg && (
+   365→   365→              <a href={String(node.meta.url_ddg)} target="_blank" rel="noopener noreferrer external">
+   366→   366→                <Button size="sm" variant="outline">DuckDuckGo</Button>
+   367→   367→              </a>
+   368→   368→            )}
+   369→   369→          </>
+   370→   370→        )}
+   371→   371→        {/* pares link_N_nome/url já são renderizados como linhas de link clicáveis acima */}
+   372→   372→      </div>
+   373→   373→    </div>
+   374→   374→  )
+   375→   375→}
+   376→   376→
+   377→   377→/* ============ palco do grafo: canvas + overlays (reutilizado na tela cheia) ============ */
+   378→   378→
+   379→   379→interface GraphStageProps {
+   380→   380→  apiRef: { current: Osint3DApi | null }
+   381→   381→  selectedId: string | null
+   382→   382→  onSelect: (id: string | null) => void
+   383→   383→  nodeCount: number
+   384→   384→  scanning: boolean
+   385→   385→  targetInfo: { kind: string; value: string } | null
+   386→   386→  legend: { type: OsintType; count: number }[]
+   387→   387→  className?: string
+   388→   388→}
+   389→   389→
+   390→   390→function GraphStage({
+   391→   391→  apiRef,
+   392→   392→  selectedId,
+   393→   393→  onSelect,
+   394→   394→  nodeCount,
+   395→   395→  scanning,
+   396→   396→  targetInfo,
+   397→   397→  legend,
+   398→   398→  className,
+   399→   399→}: GraphStageProps): React.ReactElement {
+   400→   400→  return (
+   401→   401→    <div
+   402→   402→      className={cn(
+   403→   403→        'relative h-[72vh] min-h-[480px] overflow-hidden rounded-lg border-2 border-[#12314f] lg:h-[80vh] lg:min-h-[680px] xl:h-[84vh] xl:min-h-[760px]',
+   404→   404→        className,
+   405→   405→      )}
+   406→   406→      style={{ background: 'radial-gradient(ellipse at 50% 35%, #0d2240 0%, #081726 55%, #050e1a 100%)' }}
+   407→   407→    >
+   408→   408→      <Safe3DBoundary title="Mapa OSINT">
+   409→   409→        <OsintCanvas apiRef={apiRef} selectedId={selectedId} onSelect={onSelect} />
+   410→   410→      </Safe3DBoundary>
+   411→   411→
+   412→   412→      {/* overlay: alvo ativo */}
+   413→   413→      {targetInfo && (
+   414→   414→        <div className="pointer-events-none absolute left-3 top-3 z-10 max-w-[70%] rounded-md border-2 border-[#2b5e93] bg-[#08182e]/90 px-3 py-1.5">
+   415→   415→          <p className="text-[0.8rem] font-bold uppercase tracking-wider text-[#7cb6ec]">alvo · {targetInfo.kind}</p>
+   416→   416→          <p className="cap-mono break-all text-[1rem] font-bold text-[#eaf4ff]">{targetInfo.value}</p>
+   417→   417→        </div>
+   418→   418→      )}
+   419→   419→
+   420→   420→      {/* overlay: estado vazio (+ skeletons durante a varredura) */}
+   421→   421→      {nodeCount === 0 && (
+   422→   422→        <div className="absolute inset-0 z-10 flex flex-col items-center justify-center gap-3 px-6 text-center">
+   423→   423→          <EmptyStateArt />
+   424→   424→          <p className="max-w-md text-[1rem] font-bold text-[#7cb6ec]">
+   425→   425→            {scanning
+   426→   426→              ? 'Consultando fontes públicas… os nós aparecerão aqui conforme forem descobertos.'
+   427→   427→              : 'O grafo está vazio. Inicie um recon para ver a cadeia de dados se formar em 3D.'}
+   428→   428→          </p>
+   429→   429→          {scanning ? (
+   430→   430→            <div className="flex w-full max-w-sm flex-col gap-2" aria-hidden>
+   431→   431→              <Skeleton className="h-3 w-3/4 bg-[#164067]" />
+   432→   432→              <Skeleton className="h-3 w-full bg-[#12314f]" />
+   433→   433→              <Skeleton className="h-3 w-2/3 bg-[#164067]" />
+   434→   434→            </div>
+   435→   435→          ) : (
+   436→   436→            <p className="max-w-md text-[0.9rem] text-[#54708f]">
+   437→   437→              Cada orbe é uma entidade descoberta; cada linha, uma relação real entre elas.
+   438→   438→            </p>
+   439→   439→          )}
+   440→   440→        </div>
+   441→   441→      )}
+   442→   442→
+   443→   443→      {/* overlay: legenda com contadores */}
+   444→   444→      {legend.length > 0 && (
+   445→   445→        <div className="absolute bottom-3 left-3 z-10 flex max-w-[75%] flex-wrap gap-1.5" aria-hidden>
+   446→   446→          {legend.map((l) => (
+   447→   447→            <span
+   448→   448→              key={l.type}
+   449→   449→              className="flex items-center gap-1 rounded-full border border-[#2b5e93] bg-[#08182e]/90 px-2 py-0.5 text-[0.78rem] font-bold text-[#cfe6ff]"
+   450→   450→            >
+   451→   451→              <span className="inline-block h-2 w-2 rounded-full" style={{ background: OSINT_TYPE_COLOR[l.type] }} />
+   452→   452→              {OSINT_TYPE_LABEL[l.type]} · {l.count}
+   453→   453→            </span>
+   454→   454→          ))}
+   455→   455→        </div>
+   456→   456→      )}
+   457→   457→
+   458→   458→      {/* overlay: controles de zoom / câmera */}
+   459→   459→      <div className="absolute bottom-3 right-3 z-10 flex flex-col gap-1" role="group" aria-label="Controles de câmera do grafo">
+   460→   460→        <Button
+   461→   461→          type="button"
+   462→   462→          size="icon"
+   463→   463→          variant="outline"
+   464→   464→          className="h-9 w-9 border-[#2b5e93] bg-[#08182e]/90 text-[#cfe6ff] hover:border-[#37c0fb] hover:bg-[#0d2240] hover:text-[#eaf4ff]"
+   465→   465→          onClick={() => apiRef.current?.zoomIn()}
+   466→   466→          aria-label="Aproxinar câmera"
+   467→   467→          title="Aproximar"
+   468→   468→        >
+   469→   469→          <ZoomIn className="h-4 w-4" aria-hidden />
+   470→   470→        </Button>
+   471→   471→        <Button
+   472→   472→          type="button"
+   473→   473→          size="icon"
+   474→   474→          variant="outline"
+   475→   475→          className="h-9 w-9 border-[#2b5e93] bg-[#08182e]/90 text-[#cfe6ff] hover:border-[#37c0fb] hover:bg-[#0d2240] hover:text-[#eaf4ff]"
+   476→   476→          onClick={() => apiRef.current?.zoomOut()}
+   477→   477→          aria-label="Afastar câmera"
+   478→   478→          title="Afastar"
+   479→   479→        >
+   480→   480→          <ZoomOut className="h-4 w-4" aria-hidden />
+   481→   481→        </Button>
+   482→   482→        <Button
+   483→   483→          type="button"
+   484→   484→          size="icon"
+   485→   485→          variant="outline"
+   486→   486→          className="h-9 w-9 border-[#2b5e93] bg-[#08182e]/90 text-[#cfe6ff] hover:border-[#37c0fb] hover:bg-[#0d2240] hover:text-[#eaf4ff]"
+   487→   487→          onClick={() => apiRef.current?.resetView()}
+   488→   488→          aria-label="Centralizar e resetar a câmera"
+   489→   489→          title="Centralizar / resetar"
+   490→   490→        >
+   491→   491→          <Crosshair className="h-4 w-4" aria-hidden />
+   492→   492→        </Button>
+   493→   493→      </div>
+   494→   494→    </div>
+   495→   495→  )
+   496→   496→}
+   497→   497→
+   498→   498→/* ============ painel de módulos + resumo (rail desktop / aba mobile) ============ */
+   499→   499→
+   500→   500→interface ModulesPanelProps {
+   501→   501→  modules: Record<string, ModuleState>
+   502→   502→  modulesOk: number
+   503→   503→  modulesRun: number
+   504→   504→  scanning: boolean
+   505→   505→  railOpen: boolean
+   506→   506→  onToggleRail: () => void
+   507→   507→  summary: { nodes: number; edges: number; sec: number } | null
+   508→   508→  lastScanAt: Date | null
+   509→   509→  className?: string
+   510→   510→}
+   511→   511→
+   512→   512→const STATUS_LABEL: Record<ModuleStatus, string> = {
+   513→   513→  idle: 'na fila',
+   514→   514→  running: 'consultando…',
+   515→   515→  done: 'concluído',
+   516→   516→  error: 'erro',
+   517→   517→  empty: 'sem resultados',
+   518→   518→}
+   519→   519→
+   520→   520→function ModulesPanel({
+   521→   521→  modules,
+   522→   522→  modulesOk,
+   523→   523→  modulesRun,
+   524→   524→  scanning,
+   525→   525→  railOpen,
+   526→   526→  onToggleRail,
+   527→   527→  summary,
+   528→   528→  lastScanAt,
+   529→   529→  className,
+   530→   530→}: ModulesPanelProps): React.ReactElement {
+   531→   531→  const hasModules = Object.keys(modules).length > 0
+   532→   532→  return (
+   533→   533→    <section className={cn('cap-panel min-w-0 p-4', className)} aria-label="Módulos OSINT e resumo da varredura">
+   534→   534→      <div className="mb-2 flex items-center gap-2">
+   535→   535→        <Layers className="h-5 w-5 text-[var(--cap-cyan)]" aria-hidden />
+   536→   536→        <h3 className="cap-heading">Módulos</h3>
+   537→   537→        <span className="cap-mono cap-num rounded border-2 border-[var(--cap-border)] px-2 py-0.5 text-[0.8rem] font-bold text-[var(--cap-dim)]">
+   538→   538→          {modulesOk}/{OSINT_MODULES.length}
+   539→   539→          {modulesRun > 0 && <span className="ml-1 text-[#b45309]">· {modulesRun} rodando</span>}
+   540→   540→        </span>
+   541→   541→        <button
+   542→   542→          type="button"
+   543→   543→          onClick={onToggleRail}
+   544→   544→          aria-expanded={railOpen}
+   545→   545→          aria-controls="osint-rail-list"
+   546→   546→          className="ml-auto flex h-10 w-10 shrink-0 items-center justify-center rounded border-2 border-[var(--cap-border)] text-[var(--cap-dim)] transition-colors hover:border-[var(--cap-cyan)] hover:text-[var(--cap-cyan)]"
+   547→   547→          title={railOpen ? 'Recolher painel de módulos' : 'Expandir painel de módulos'}
+   548→   548→        >
+   549→   549→          {railOpen ? <ChevronLeft className="h-4 w-4" aria-hidden /> : <ChevronRight className="h-4 w-4" aria-hidden />}
+   550→   550→          <span className="sr-only">{railOpen ? 'Recolher painel de módulos' : 'Expandir painel de módulos'}</span>
+   551→   551→        </button>
+   552→   552→      </div>
+   553→   553→
+   554→   554→      {railOpen && (
+   555→   555→        <div id="osint-rail-list" className="space-y-3">
+   556→   556→          {hasModules ? (
+   557→   557→            <ul className="cap-stagger divide-y divide-[var(--cap-border)] rounded border-2 border-[var(--cap-border)]">
+   558→   558→              {OSINT_MODULES.map((m) => {
+   559→   559→                const st = modules[m.id]?.status ?? 'idle'
+   560→   560→                const info = modules[m.id]?.info
+   561→   561→                const dot =
+   562→   562→                  st === 'running'
+   563→   563→                    ? 'bg-[#f5920b] animate-pulse'
+   564→   564→                    : st === 'done'
+   565→   565→                      ? 'bg-[#21a44a]'
+   566→   566→                      : st === 'error'
+   567→   567→                        ? 'bg-[#c0182b]'
+   568→   568→                        : st === 'empty'
+   569→   569→                          ? 'bg-[var(--cap-faint)]'
+   570→   570→                          : 'bg-[var(--cap-border-strong)]'
+   571→   571→                return (
+   572→   572→                  <li key={m.id} className="flex items-start gap-2 px-2.5 py-1.5">
+   573→   573→                    <span className={cn('mt-1.5 inline-block h-2 w-2 shrink-0 rounded-full', dot)} aria-hidden />
+   574→   574→                    <div className="min-w-0 flex-1">
+   575→   575→                      <p className="text-[0.85rem] font-bold leading-snug text-[var(--cap-text)]">{m.label}</p>
+   576→   576→                      {info && (
+   577→   577→                        <p className={cn('break-all text-[0.78rem]', st === 'error' ? 'text-[#c0182b]' : 'text-[var(--cap-cyan)]')}>
+   578→   578→                          {info}
+   579→   579→                        </p>
+   580→   580→                      )}
+   581→   581→                    </div>
+   582→   582→                    <span className="sr-only">status: {STATUS_LABEL[st]}</span>
+   583→   583→                  </li>
+   584→   584→                )
+   585→   585→              })}
+   586→   586→            </ul>
+   587→   587→          ) : scanning ? (
+   588→   588→            <div className="space-y-1.5" aria-hidden>
+   589→   589→              {Array.from({ length: 6 }).map((_, i) => (
+   590→   590→                <Skeleton key={i} className="h-7 w-full" />
+   591→   591→              ))}
+   592→   592→            </div>
+   593→   593→          ) : (
+   594→   594→            <p className="rounded border-2 border-dashed border-[var(--cap-border)] p-3 text-center text-[0.85rem] text-[var(--cap-dim)]">
+   595→   595→              Os módulos aparecem aqui assim que a varredura começar.
+   596→   596→            </p>
+   597→   597→          )}
+   598→   598→
+   599→   599→          {/* resumo */}
+   600→   600→          <div className="rounded border-2 border-[var(--cap-border)] bg-[var(--cap-panel-raised)] p-3">
+   601→   601→            <p className="cap-heading text-[0.95rem]">Resumo da varredura</p>
+   602→   602→            {summary ? (
+   603→   603→              <p className="cap-mono cap-num mt-1 text-[0.85rem] text-[var(--cap-text)]">
+   604→   604→                {summary.nodes} entidades · {summary.edges} conexões · {summary.sec}s
+   605→   605→              </p>
+   606→   606→            ) : scanning ? (
+   607→   607→              <p className="mt-1 text-[0.85rem] text-[#b45309]">Varredura em andamento…</p>
+   608→   608→            ) : (
+   609→   609→              <p className="mt-1 text-[0.85rem] text-[var(--cap-dim)]">Nenhuma varredura nesta sessão.</p>
+   610→   610→            )}
+   611→   611→            {lastScanAt && (
+   612→   612→              <p className="mt-1 flex items-center gap-1 text-[0.8rem] text-[var(--cap-dim)]">
+   613→   613→                <Clock className="h-3.5 w-3.5" aria-hidden />
+   614→   614→                Última varredura: {lastScanAt.toLocaleTimeString('pt-BR')}
+   615→   615→              </p>
+   616→   616→            )}
+   617→   617→          </div>
+   618→   618→        </div>
+   619→   619→      )}
+   620→   620→    </section>
+   621→   621→  )
+   622→   622→}
+   623→   623→
+   624→   624→/* ============ explorador de entidades por tipo ============ */
+   625→   625→
+   626→   626→interface EntitiesPanelProps {
+   627→   627→  grouped: Map<OsintType, OsintNode[]>
+   628→   628→  selectedId: string | null
+   629→   629→  onSelect: (id: string) => void
+   630→   630→  nodeCount: number
+   631→   631→  scanning: boolean
+   632→   632→  modulesOk: number
+   633→   633→  modulesRun: number
+   634→   634→  className?: string
+   635→   635→}
+   636→   636→
+   637→   637→function EntitiesPanel({
+   638→   638→  grouped,
+   639→   639→  selectedId,
+   640→   640→  onSelect,
+   641→   641→  nodeCount,
+   642→   642→  scanning,
+   643→   643→  modulesOk,
+   644→   644→  modulesRun,
+   645→   645→  className,
+   646→   646→}: EntitiesPanelProps): React.ReactElement {
+   647→   647→  return (
+   648→   648→    <section className={cn('cap-panel min-h-0 min-w-0 p-4', className)} aria-label="Entidades descobertas">
+   649→   649→      <div className="mb-2 flex items-center gap-2">
+   650→   650→        <Globe2 className="h-5 w-5 text-[var(--cap-cyan)]" aria-hidden />
+   651→   651→        <h3 className="cap-heading">Entidades</h3>
+   652→   652→        <span className="cap-mono cap-num ml-auto text-[0.85rem] font-bold text-[var(--cap-dim)]">
+   653→   653→          {modulesOk}/{OSINT_MODULES.length} módulos
+   654→   654→          {modulesRun > 0 && <span className="ml-1 text-[#b45309]">· {modulesRun} rodando</span>}
+   655→   655→        </span>
+   656→   656→      </div>
+   657→   657→      {nodeCount === 0 ? (
+   658→   658→        scanning ? (
+   659→   659→          <div className="space-y-2 py-2" aria-hidden>
+   660→   660→            <Skeleton className="h-4 w-1/3" />
+   661→   661→            <div className="flex flex-wrap gap-1.5">
+   662→   662→              {Array.from({ length: 8 }).map((_, i) => (
+   663→   663→                <Skeleton key={i} className="h-6 w-24" />
+   664→   664→              ))}
+   665→   665→            </div>
+   666→   666→          </div>
+   667→   667→        ) : (
+   668→   668→          <p className="py-6 text-center text-[0.95rem] text-[var(--cap-dim)]">Nenhuma entidade descoberta ainda.</p>
+   669→   669→        )
+   670→   670→      ) : (
+   671→   671→        <ScrollArea className="max-h-[360px]">
+   672→   672→          <div className="cap-stagger space-y-3 pr-2">
+   673→   673→            {GROUP_ORDER.map((t) => {
+   674→   674→              const list = grouped.get(t) ?? []
+   675→   675→              if (!list.length) return null
+   676→   676→              return (
+   677→   677→                <div key={t}>
+   678→   678→                  <p className="mb-1 flex items-center gap-1.5 text-[0.85rem] font-extrabold uppercase tracking-wider text-[var(--cap-dim)]">
+   679→   679→                    <span className="inline-block h-2 w-2 rounded-full" style={{ background: OSINT_TYPE_COLOR[t] }} aria-hidden />
+   680→   680→                    {OSINT_TYPE_LABEL[t]}
+   681→   681→                    <span className="cap-mono text-[var(--cap-faint)]">({list.length})</span>
+   682→   682→                  </p>
+   683→   683→                  <div className="flex flex-wrap gap-1.5">
+   684→   684→                    {list.slice(0, 40).map((n) => (
+   685→   685→                      <button
+   686→   686→                        key={n.id}
+   687→   687→                        type="button"
+   688→   688→                        onClick={() => onSelect(n.id)}
+   689→   689→                        className="cap-mono flex min-h-10 max-w-[240px] items-center rounded border-2 px-2.5 py-1 text-[0.85rem] font-bold transition-[transform,filter] hover:scale-105 hover:brightness-105"
+   690→   690→                        style={{
+   691→   691→                          borderColor: selectedId === n.id ? OSINT_TYPE_COLOR[t] : 'var(--cap-border)',
+   692→   692→                          background: selectedId === n.id ? `${OSINT_TYPE_COLOR[t]}22` : 'var(--cap-panel-raised)',
+   693→   693→                          color: 'var(--cap-text)',
+   694→   694→                        }}
+   695→   695→                        title={n.value}
+   696→   696→                      >
+   697→   697→                        <span className="truncate">{n.label}</span>
+   698→   698→                      </button>
+   699→   699→                    ))}
+   700→   700→                    {list.length > 40 && (
+   701→   701→                      <span className="cap-mono self-center text-[0.8rem] text-[var(--cap-faint)]">+{list.length - 40}…</span>
+   702→   702→                    )}
+   703→   703→                  </div>
+   704→   704→                </div>
+   705→   705→              )
+   706→   706→            })}
+   707→   707→          </div>
+   708→   708→        </ScrollArea>
+   709→   709→      )}
+   710→   710→    </section>
+   711→   711→  )
+   712→   712→}
+   713→   713→
+   714→   714→/* ============ visão principal ============ */
+   715→   715→
+   716→   716→type MobileTab = 'grafo' | 'modulos' | 'resultados'
+   717→   717→
+   718→   718→export function OsintView() {
+   719→   719→  const { toast } = useToast()
+   720→   720→  const [input, setInput] = useState('')
+   721→   721→  const [scanning, setScanning] = useState(false)
+   722→   722→  const [nodes, setNodes] = useState<Map<string, OsintNode>>(new Map())
+   723→   723→  const [edges, setEdges] = useState<OsintEdge[]>([])
+   724→   724→  const [modules, setModules] = useState<Record<string, ModuleState>>({})
+   725→   725→  const [targetInfo, setTargetInfo] = useState<{ kind: string; value: string } | null>(null)
+   726→   726→  const [summary, setSummary] = useState<{ nodes: number; edges: number; sec: number } | null>(null)
+   727→   727→  const [selectedId, setSelectedId] = useState<string | null>(null)
+   728→   728→  const [lastScanAt, setLastScanAt] = useState<Date | null>(null)
+   729→   729→
+   730→   730→  // layout / responsividade
+   731→   731→  const [mobileTab, setMobileTab] = useState<MobileTab>('grafo')
+   732→   732→  const [railOpen, setRailOpen] = useState(true)
+   733→   733→  const isMobile = useMediaQuery('(max-width: 1023px)')
+   734→   734→
+   735→   735→  // tela cheia (nativa, fallback webkit e CSS fixo)
+   736→   736→  const [nativeFs, setNativeFs] = useState(false)
+   737→   737→  const [cssFs, setCssFs] = useState(false)
+   738→   738→  const [fsPanelOpen, setFsPanelOpen] = useState(true)
+   739→   739→  const fsActive = nativeFs || cssFs
+   740→   740→
+   741→   741→  const apiRef = useRef<Osint3DApi | null>(null)
+   742→   742→  const abortRef = useRef<AbortController | null>(null)
+   743→   743→  const containerRef = useRef<HTMLDivElement>(null)
+   744→   744→  const searchRef = useRef<HTMLInputElement>(null)
+   745→   745→  const [stickyTop, setStickyTop] = useState(0)
+   746→   746→
+   747→   747→  const kind = guessTargetKind(input)
+   748→   748→  const selected = selectedId ? nodes.get(selectedId) ?? null : null
+   749→   749→
+   750→   750→  /* ---- foco da câmera no nó selecionado ---- */
+   751→   751→  useEffect(() => {
+   752→   752→    apiRef.current?.focus(selectedId)
+   753→   753→  }, [selectedId])
+   754→   754→
+   755→   755→  /* ---- sincroniza estado nativo de tela cheia ---- */
+   756→   756→  useEffect(() => {
+   757→   757→    const sync = (): void => setNativeFs(!!fsElementNow())
+   758→   758→    sync()
+   759→   759→    document.addEventListener('fullscreenchange', sync)
+   760→   760→    document.addEventListener('webkitfullscreenchange', sync)
+   761→   761→    return () => {
+   762→   762→      document.removeEventListener('fullscreenchange', sync)
+   763→   763→      document.removeEventListener('webkitfullscreenchange', sync)
+   764→   764→    }
+   765→   765→  }, [])
+   766→   766→
+   767→   767→  /* ---- ESC fecha o modo CSS (fallback); nativo já sai sozinho ---- */
+   768→   768→  useEffect(() => {
+   769→   769→    if (!cssFs) return
+   770→   770→    const onKey = (e: KeyboardEvent): void => {
+   771→   771→      if (e.key === 'Escape') setCssFs(false)
+   772→   772→    }
+   773→   773→    window.addEventListener('keydown', onKey)
+   774→   774→    return () => window.removeEventListener('keydown', onKey)
+   775→   775→  }, [cssFs])
+   776→   776→
+   777→   777→  /* ---- tecla "/" foca a busca ---- */
+   778→   778→  useEffect(() => {
+   779→   779→    const onKey = (e: KeyboardEvent): void => {
+   780→   780→      const t = e.target as HTMLElement | null
+   781→   781→      const typing = !!t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.isContentEditable)
+   782→   782→      if (e.key === '/' && !typing) {
+   783→   783→        e.preventDefault()
+   784→   784→        searchRef.current?.focus()
+   785→   785→      }
+   786→   786→    }
+   787→   787→    window.addEventListener('keydown', onKey)
+   788→   788→    return () => window.removeEventListener('keydown', onKey)
+   789→   789→  }, [])
+   790→   790→
+   791→   791→  /* ---- offset da barra de busca fixa no mobile (abaixo do header do app) ---- */
+   792→   792→  useEffect(() => {
+   793→   793→    if (fsActive) return
+   794→   794→    const header = document.querySelector('header')
+   795→   795→    if (!header) return
+   796→   796→    const update = (): void => setStickyTop(header.getBoundingClientRect().bottom)
+   797→   797→    update()
+   798→   798→    window.addEventListener('resize', update)
+   799→   799→    return () => window.removeEventListener('resize', update)
+   800→   800→  }, [fsActive])
+   801→   801→
+   802→   802→  /* ---- ao selecionar na tela cheia, abre o painel flutuante ---- */
+   803→   803→  useEffect(() => {
+   804→   804→    if (selectedId) setFsPanelOpen(true)
+   805→   805→  }, [selectedId])
+   806→   806→
+   807→   807→  const handleEvent = useCallback(
+   808→   808→    (ev: OsintEvent) => {
+   809→   809→      switch (ev.t) {
+   810→   810→        case 'modules': {
+   811→   811→          const init: Record<string, ModuleState> = {}
+   812→   812→          for (const m of ev.modules) init[m.id] = { status: 'idle' }
+   813→   813→          setModules(init)
+   814→   814→          break
+   815→   815→        }
+   816→   816→        case 'module': {
+   817→   817→          setModules((cur) => ({ ...cur, [ev.id]: { status: ev.status, info: ev.info } }))
+   818→   818→          break
+   819→   819→        }
+   820→   820→        case 'target':
+   821→   821→          setTargetInfo({ kind: ev.kind, value: ev.value })
+   822→   822→          break
+   823→   823→        case 'node': {
+   824→   824→          apiRef.current?.addNode(ev.node)
+   825→   825→          setNodes((cur) => {
+   826→   826→            if (cur.has(ev.node.id)) return cur
+   827→   827→            const next = new Map(cur)
+   828→   828→            next.set(ev.node.id, ev.node)
+   829→   829→            return next
+   830→   830→          })
+   831→   831→          break
+   832→   832→        }
+   833→   833→        case 'edge': {
+   834→   834→          apiRef.current?.addEdge(ev.edge)
+   835→   835→          setEdges((cur) => (cur.length >= 900 ? cur : [...cur, ev.edge]))
+   836→   836→          break
+   837→   837→        }
+   838→   838→        case 'done': {
+   839→   839→          setSummary(ev.summary)
+   840→   840→          setScanning(false)
+   841→   841→          setLastScanAt(new Date())
+   842→   842→          if (ev.summary.nodes > 0) {
+   843→   843→            markLegacy('osint')
+   844→   844→            toast({
+   845→   845→              title: 'Varredura concluída',
+   846→   846→              description: `${ev.summary.nodes} entidades · ${ev.summary.edges} conexões · ${ev.summary.sec}s`,
+   847→   847→            })
+   848→   848→          } else {
+   849→   849→            toast({
+   850→   850→              title: 'Nada encontrado',
+   851→   851→              description: 'As fontes públicas não retornaram dados para este alvo.',
+   852→   852→              variant: 'destructive',
+   853→   853→            })
+   854→   854→          }
+   855→   855→          break
+   856→   856→        }
+   857→   857→      }
+   858→   858→    },
+   859→   859→    [toast],
+   860→   860→  )
+   861→   861→
+   862→   862→  const startScan = useCallback(async () => {
+   863→   863→    if (!kind || scanning) return
+   864→   864→    abortRef.current?.abort()
+   865→   865→    const ctrl = new AbortController()
+   866→   866→    abortRef.current = ctrl
+   867→   867→
+   868→   868→    setScanning(true)
+   869→   869→    setNodes(new Map())
+   870→   870→    setEdges([])
+   871→   871→    setModules({})
+   872→   872→    setTargetInfo(null)
+   873→   873→    setSummary(null)
+   874→   874→    setSelectedId(null)
+   875→   875→    setMobileTab('grafo')
+   876→   876→    apiRef.current?.reset()
+   877→   877→
+   878→   878→    try {
+   879→   879→      const res = await fetch('/api/osint/scan', {
+   880→   880→        method: 'POST',
+   881→   881→        headers: { 'content-type': 'application/json' },
+   882→   882→        body: JSON.stringify({ target: input.trim() }),
+   883→   883→        signal: ctrl.signal,
+   884→   884→      })
+   885→   885→      if (!res.ok || !res.body) {
+   886→   886→        const data = (await res.json().catch(() => null)) as { error?: string } | null
+   887→   887→        throw new Error(data?.error ?? `Falha HTTP ${res.status}`)
+   888→   888→      }
+   889→   889→      const reader = res.body.getReader()
+   890→   890→      const dec = new TextDecoder()
+   891→   891→      let buf = ''
+   892→   892→      for (;;) {
+   893→   893→        const { done, value } = await reader.read()
+   894→   894→        if (done) break
+   895→   895→        buf += dec.decode(value, { stream: true })
+   896→   896→        let nl: number
+   897→   897→        while ((nl = buf.indexOf('\n')) >= 0) {
+   898→   898→          const line = buf.slice(0, nl).trim()
+   899→   899→          buf = buf.slice(nl + 1)
+   900→   900→          if (!line) continue
+   901→   901→          try {
+   902→   902→            handleEvent(JSON.parse(line) as OsintEvent)
+   903→   903→          } catch {
+   904→   904→            /* linha parcial ignorada */
+   905→   905→          }
+   906→   906→        }
+   907→   907→      }
+   908→   908→    } catch (e) {
+   909→   909→      if (e instanceof DOMException && e.name === 'AbortError') {
+   910→   910→        toast({ title: 'Varredura cancelada', description: 'O recon em andamento foi interrompido.' })
+   911→   911→      } else {
+   912→   912→        toast({
+   913→   913→          title: 'Erro na varredura',
+   914→   914→          description: e instanceof Error ? e.message : 'Falha inesperada no motor OSINT.',
+   915→   915→          variant: 'destructive',
+   916→   916→        })
+   917→   917→      }
+   918→   918→    } finally {
+   919→   919→      setScanning(false)
+   920→   920→    }
+   921→   921→  }, [handleEvent, input, kind, scanning, toast])
+   922→   922→
+   923→   923→  const cancelScan = useCallback(() => {
+   924→   924→    abortRef.current?.abort()
+   925→   925→  }, [])
+   926→   926→
+   927→   927→  const copyText = useCallback(
+   928→   928→    async (text: string, title = 'Copiado para a área de transferência') => {
+   929→   929→      try {
+   930→   930→        await navigator.clipboard.writeText(text)
+   931→   931→        toast({ title, description: 'O conteúdo completo está na sua área de transferência.' })
+   932→   932→      } catch {
+   933→   933→        toast({
+   934→   934→          title: 'Não foi possível copiar',
+   935→   935→          description: 'Seu navegador bloqueou o acesso à área de transferência.',
+   936→   936→          variant: 'destructive',
+   937→   937→        })
+   938→   938→      }
+   939→   939→    },
+   940→   940→    [toast],
+   941→   941→  )
+   942→   942→
+   943→   943→  const exportJson = useCallback(() => {
+   944→   944→    const report = {
+   945→   945→      ferramenta: 'CAPYBER OSINT',
+   946→   946→      alvo: targetInfo,
+   947→   947→      gerado_em: new Date().toISOString(),
+   948→   948→      resumo: summary ?? { nos: nodes.size, conexoes: edges.length },
+   949→   949→      entidades: [...nodes.values()],
+   950→   950→      conexoes: edges,
+   951→   951→    }
+   952→   952→    const blob = new Blob([JSON.stringify(report, null, 2)], { type: 'application/json' })
+   953→   953→    const a = document.createElement('a')
+   954→   954→    a.href = URL.createObjectURL(blob)
+   955→   955→    a.download = `osint-${(targetInfo?.value ?? 'relatorio').replace(/[^a-z0-9.-]/gi, '_')}.json`
+   956→   956→    a.click()
+   957→   957→    URL.revokeObjectURL(a.href)
+   958→   958→    toast({ title: 'Relatório exportado', description: 'O arquivo JSON com a varredura completa foi baixado.' })
+   959→   959→  }, [edges, nodes, summary, targetInfo, toast])
+   960→   960→
+   961→   961→  /* ---- alternar tela cheia: nativa → webkit → CSS fixo ---- */
+   962→   962→  const toggleFullscreen = useCallback(() => {
+   963→   963→    const el = containerRef.current as FsElement | null
+   964→   964→    if (!el) return
+   965→   965→    if (fsElementNow()) {
+   966→   966→      const d = document as FsDocument
+   967→   967→      if (typeof d.exitFullscreen === 'function') {
+   968→   968→        void d.exitFullscreen().catch(() => setNativeFs(false))
+   969→   969→      } else if (typeof d.webkitExitFullscreen === 'function') {
+   970→   970→        d.webkitExitFullscreen()
+   971→   971→      } else {
+   972→   972→        setNativeFs(false)
+   973→   973→      }
+   974→   974→      return
+   975→   975→    }
+   976→   976→    setFsPanelOpen(true)
+   977→   977→    if (typeof el.requestFullscreen === 'function') {
+   978→   978→      el.requestFullscreen().catch(() => setCssFs(true))
+   979→   979→    } else if (typeof el.webkitRequestFullscreen === 'function') {
+   980→   980→      try {
+   981→   981→        void el.webkitRequestFullscreen()
+   982→   982→      } catch {
+   983→   983→        setCssFs(true)
+   984→   984→      }
+   985→   985→    } else {
+   986→   986→      setCssFs(true)
+   987→   987→    }
+   988→   988→  }, [])
+   989→   989→
+   990→   990→  const grouped = useMemo(() => {
+   991→   991→    const groups = new Map<OsintType, OsintNode[]>()
+   992→   992→    for (const t of GROUP_ORDER) groups.set(t, [])
+   993→   993→    for (const n of nodes.values()) {
+   994→   994→      const arr = groups.get(n.type)
+   995→   995→      if (arr) arr.push(n)
+   996→   996→    }
+   997→   997→    return groups
+   998→   998→  }, [nodes])
+   999→   999→
+  1000→  1000→  const legend = useMemo(
+  1001→  1001→    () => GROUP_ORDER.filter((t) => (grouped.get(t)?.length ?? 0) > 0).map((t) => ({ type: t, count: grouped.get(t)?.length ?? 0 })),
+  1002→  1002→    [grouped],
+  1003→  1003→  )
+  1004→  1004→
+  1005→  1005→  const modulesOk = Object.values(modules).filter((m) => m.status === 'done').length
+  1006→  1006→  const modulesRun = Object.values(modules).filter((m) => m.status === 'running').length
+  1007→  1007→  const showMobileChips = scanning || Object.keys(modules).length > 0
+  1008→  1008→
+  1009→  1009→  const handleSelectFromList = useCallback((id: string) => setSelectedId(id), [])
+  1010→  1010→
+  1011→  1011→  /* ============ TELA CHEIA ============ */
+  1012→  1012→  if (fsActive) {
+  1013→  1013→    return (
+  1014→  1014→      <div
+  1015→  1015→        ref={containerRef}
+  1016→  1016→        className="fixed inset-0 z-[80] flex flex-col overflow-hidden bg-[#081726]"
+  1017→  1017→        aria-label="Mapa OSINT em tela cheia"
+  1018→  1018→      >
+  1019→  1019→        {/* barra mínima: sair, contadores, nó selecionado */}
+  1020→  1020→        <header className="flex flex-wrap items-center gap-2 border-b-2 border-[#12314f] bg-[#081726] px-3 py-2 sm:px-4">
+  1021→  1021→          <Radar className="h-5 w-5 shrink-0 text-[#37c0fb]" aria-hidden />
+  1022→  1022→          <h2 className="cap-heading text-[1rem] text-[#eaf4ff]">Mapa OSINT · Tela cheia</h2>
+  1023→  1023→          <span className="cap-mono cap-num rounded border-2 border-[#2b5e93] px-2 py-0.5 text-[0.8rem] font-bold text-[#7cb6ec]">
+  1024→  1024→            {nodes.size} entidades · {edges.length} conexões
+  1025→  1025→          </span>
+  1026→  1026→          {scanning && (
+  1027→  1027→            <span className="flex items-center gap-1.5 rounded-full border-2 border-[#f5920b] bg-[#f5920b14] px-3 py-0.5 text-[0.8rem] font-extrabold text-[#ffb24d]">
+  1028→  1028→              <Loader2 className="h-4 w-4 animate-spin" aria-hidden /> VARRENDO…
+  1029→  1029→            </span>
+  1030→  1030→          )}
+  1031→  1031→          {selected && (
+  1032→  1032→            <button
+  1033→  1033→              type="button"
+  1034→  1034→              onClick={() => setFsPanelOpen((v) => !v)}
+  1035→  1035→              aria-expanded={fsPanelOpen}
+  1036→  1036→              className="cap-mono flex min-h-10 max-w-[220px] items-center gap-1.5 rounded-full border-2 px-2.5 py-0.5 text-[0.8rem] font-bold sm:max-w-[280px]"
+  1037→  1037→              style={{ borderColor: OSINT_TYPE_COLOR[selected.type], color: OSINT_TYPE_COLOR[selected.type] }}
+  1038→  1038→              title={fsPanelOpen ? 'Ocultar inspector flutuante' : 'Mostrar inspector flutuante'}
+  1039→  1039→            >
+  1040→  1040→              <span className="inline-block h-2 w-2 shrink-0 rounded-full" style={{ background: OSINT_TYPE_COLOR[selected.type] }} aria-hidden />
+  1041→  1041→              <span className="truncate">{selected.label}</span>
+  1042→  1042→            </button>
+  1043→  1043→          )}
+  1044→  1044→          <div className="ml-auto flex items-center gap-2">
+  1045→  1045→            {nodes.size > 0 && (
+  1046→  1046→              <Button
+  1047→  1047→                type="button"
+  1048→  1048→                size="sm"
+  1049→  1049→                variant="outline"
+  1050→  1050→                onClick={exportJson}
+  1051→  1051→                className="border-[#2b5e93] bg-[#0d2240] text-[#cfe6ff] hover:bg-[#12314f] hover:text-[#eaf4ff]"
+  1052→  1052→                title="Baixar relatório JSON"
+  1053→  1053→              >
+  1054→  1054→                <FileJson className="mr-1 h-4 w-4" aria-hidden /> JSON
+  1055→  1055→              </Button>
+  1056→  1056→            )}
+  1057→  1057→            <Button type="button" size="sm" onClick={toggleFullscreen}>
+  1058→  1058→              <Minimize2 className="mr-1 h-4 w-4" aria-hidden /> Sair da tela cheia
+  1059→  1059→            </Button>
+  1060→  1060→          </div>
+  1061→  1061→        </header>
+  1062→  1062→
+  1063→  1063→        {/* grafo em tela cheia + inspector flutuante opcional */}
+  1064→  1064→        <div className="relative flex min-h-0 flex-1">
+  1065→  1065→          <GraphStage
+  1066→  1066→            apiRef={apiRef}
+  1067→  1067→            selectedId={selectedId}
+  1068→  1068→            onSelect={setSelectedId}
+  1069→  1069→            nodeCount={nodes.size}
+  1070→  1070→            scanning={scanning}
+  1071→  1071→            targetInfo={targetInfo}
+  1072→  1072→            legend={legend}
+  1073→  1073→            className="h-auto min-h-0 flex-1 rounded-none border-0 lg:h-auto xl:h-auto"
+  1074→  1074→          />
+  1075→  1075→          {selected && fsPanelOpen && (
+  1076→  1076→            <div className={cn('absolute z-30', isMobile ? 'inset-x-2 bottom-3 max-h-[55%]' : 'bottom-3 right-3 top-3 w-[370px]')}>
+  1077→  1077→              <div className="cap-panel flex h-full flex-col overflow-hidden rounded-lg border-2 border-[#2b5e93] p-3 shadow-2xl">
+  1078→  1078→                <div className="mb-2 flex items-center gap-2">
+  1079→  1079→                  <BadgeCheck className="h-5 w-5 shrink-0 text-[var(--cap-cyan)]" aria-hidden />
+  1080→  1080→                  <h3 className="cap-heading">Inspector</h3>
+  1081→  1081→                  <Button
+  1082→  1082→                    type="button"
+  1083→  1083→                    size="icon"
+  1084→  1084→                    variant="ghost"
+  1085→  1085→                    className="ml-auto h-7 w-7"
+  1086→  1086→                    onClick={() => setFsPanelOpen(false)}
+  1087→  1087→                    aria-label="Fechar inspector flutuante"
+  1088→  1088→                  >
+  1089→  1089→                    <X className="h-4 w-4" aria-hidden />
+  1090→  1090→                  </Button>
+  1091→  1091→                </div>
+  1092→  1092→                <div className="cap-scroll-slim min-h-0 flex-1 overflow-y-auto pr-1">
+  1093→  1093→                  <InspectorContent node={selected} onCopy={copyText} />
+  1094→  1094→                </div>
+  1095→  1095→              </div>
+  1096→  1096→            </div>
+  1097→  1097→          )}
+  1098→  1098→        </div>
+  1099→  1099→      </div>
+  1100→  1100→    )
+  1101→  1101→  }
+  1102→  1102→
+  1103→  1103→  /* ============ LAYOUT NORMAL ============ */
+  1104→  1104→  return (
+  1105→  1105→    <div ref={containerRef} className="space-y-4">
+  1106→  1106→      <div className="grid grid-cols-1 gap-4 lg:grid-cols-[270px_minmax(0,1fr)_340px] xl:grid-cols-[290px_minmax(0,1fr)_360px] lg:items-start">
+  1107→  1107→        {/* ===== busca (fixa no topo do mobile, primeiro bloco do rail no desktop) ===== */}
+  1108→  1108→        <section
+  1109→  1109→          className="cap-panel p-4 lg:col-start-1 lg:row-start-1"
+  1110→  1110→          style={{ top: `${stickyTop}px` }}
+  1111→  1111→          aria-label="Buscar alvo OSINT"
+  1112→  1112→        >
+  1113→  1113→          <div className="flex items-center gap-2">
+  1114→  1114→            <Radar className="h-6 w-6 text-[var(--cap-cyan)]" aria-hidden />
+  1115→  1115→            <h2 className="cap-heading text-[1.2rem]">Mapa OSINT · Cadeia de Dados 3D</h2>
+  1116→  1116→          </div>
+  1117→  1117→          <p className="mt-1 hidden text-[0.9rem] leading-relaxed text-[var(--cap-text)] lg:block">
+  1118→  1118→            Informe um <strong>domínio</strong>, <strong>IP</strong>, <strong>e-mail</strong> ou <strong>@usuário</strong>. O motor executa
+  1119→  1119→            transforms OSINT reais encadeados — cert-transparency → subdomínios → DNS → IPs → ASN/geo → rDNS → e-mails → vazamentos — e o
+  1120→  1120→            gerador de <em>Google Dorks</em>, tudo conectado numa cadeia de dados 3D.
+  1121→  1121→          </p>
+  1122→  1122→
+  1123→  1123→          <form
+  1124→  1124→            className="mt-3 space-y-2"
+  1125→  1125→            onSubmit={(e) => {
+  1126→  1126→              e.preventDefault()
+  1127→  1127→              void startScan()
+  1128→  1128→            }}
+  1129→  1129→          >
+  1130→  1130→            <div className="relative">
+  1131→  1131→              <Search className="pointer-events-none absolute left-3 top-1/2 h-5 w-5 -translate-y-1/2 text-[var(--cap-faint)]" aria-hidden />
+  1132→  1132→              <Input
+  1133→  1133→                ref={searchRef}
+  1134→  1134→                value={input}
+  1135→  1135→                onChange={(e) => setInput(e.target.value)}
+  1136→  1136→                placeholder="ex.: torproject.org · 8.8.8.8 · @torvalds"
+  1137→  1137→                className="cap-input cap-mono h-11 pl-10 pr-10 text-[1rem]"
+  1138→  1138→                spellCheck={false}
+  1139→  1139→                autoComplete="off"
+  1140→  1140→                aria-label="Alvo da varredura OSINT"
+  1141→  1141→                data-tut="osint-search"
+  1142→  1142→              />
+  1143→  1143→              <kbd
+  1144→  1144→                className="pointer-events-none absolute right-2 top-1/2 hidden -translate-y-1/2 rounded border-2 border-[var(--cap-border)] px-1.5 py-0.5 text-[0.7rem] font-bold text-[var(--cap-faint)] md:block"
+  1145→  1145→                aria-hidden
+  1146→  1146→              >
+  1147→  1147→                /
+  1148→  1148→              </kbd>
+  1149→  1149→            </div>
+  1150→  1150→            <div className="flex flex-wrap items-center gap-2">
+  1151→  1151→              <span
+  1152→  1152→                className="cap-mono rounded border-2 border-[var(--cap-border-strong)] px-2 py-1 text-[0.85rem] font-bold"
+  1153→  1153→                style={{ color: kind ? 'var(--cap-cyan)' : 'var(--cap-faint)' }}
+  1154→  1154→                aria-live="polite"
+  1155→  1155→              >
+  1156→  1156→                {kind ? `alvo: ${kind}` : 'alvo: —'}
+  1157→  1157→              </span>
+  1158→  1158→              {scanning ? (
+  1159→  1159→                <Button type="button" variant="destructive" className="h-11" onClick={cancelScan}>
+  1160→  1160→                  <CircleStop className="mr-1 h-5 w-5" aria-hidden /> Parar
+  1161→  1161→                </Button>
+  1162→  1162→              ) : (
+  1163→  1163→                <Button type="submit" className="h-11" disabled={!kind}>
+  1164→  1164→                  {nodes.size > 0 ? <Search className="mr-1 h-5 w-5" aria-hidden /> : <Radar className="mr-1 h-5 w-5" aria-hidden />}
+  1165→  1165→                  {nodes.size > 0 ? 'Nova varredura' : 'Iniciar recon'}
+  1166→  1166→                </Button>
+  1167→  1167→              )}
+  1168→  1168→              {nodes.size > 0 && (
+  1169→  1169→                <Button type="button" variant="outline" className="h-11" onClick={exportJson} title="Baixar relatório JSON">
+  1170→  1170→                  <FileJson className="mr-1 h-5 w-5" aria-hidden /> JSON
+  1171→  1171→                </Button>
+  1172→  1172→              )}
+  1173→  1173→            </div>
+  1174→  1174→          </form>
+  1175→  1175→
+  1176→  1176→          <div className="mt-2 flex flex-wrap items-center gap-1.5">
+  1177→  1177→            <span className="text-[0.85rem] font-bold text-[var(--cap-faint)]">exemplos:</span>
+  1178→  1178→            {EXAMPLES.map((ex) => (
+  1179→  1179→              <button
+  1180→  1180→                key={ex}
+  1181→  1181→                type="button"
+  1182→  1182→                onClick={() => setInput(ex)}
+  1183→  1183→                className="cap-mono inline-flex min-h-10 items-center rounded border-2 border-[var(--cap-border)] bg-[var(--cap-panel-raised)] px-2.5 py-1 text-[0.85rem] font-bold text-[var(--cap-text)] transition-colors hover:border-[var(--cap-cyan)] hover:text-[var(--cap-cyan)]"
+  1184→  1184→              >
+  1185→  1185→                {ex}
+  1186→  1186→              </button>
+  1187→  1187→            ))}
+  1188→  1188→          </div>
+  1189→  1189→
+  1190→  1190→          <span className="cap-mono mt-2 hidden rounded border-2 border-[var(--cap-border-strong)] px-2 py-0.5 text-[0.8rem] font-bold text-[var(--cap-dim)] lg:inline-block">
+  1191→  1191→            fontes públicas reais · sem API key
+  1192→  1192→          </span>
+  1193→  1193→        </section>
+  1194→  1194→
+  1195→  1195→        {/* ===== abas (somente mobile) ===== */}
+  1196→  1196→        <div className="lg:hidden">
+  1197→  1197→          <Tabs value={mobileTab} onValueChange={(v) => setMobileTab(v as MobileTab)}>
+  1198→  1198→            <TabsList className="h-11 w-full grid grid-cols-3 rounded-lg border-2 border-[var(--cap-border)] bg-[var(--cap-panel-raised)]">
+  1199→  1199→              <TabsTrigger value="grafo" className="gap-1.5 font-bold">
+  1200→  1200→                <Network className="h-4 w-4" aria-hidden /> Grafo
+  1201→  1201→              </TabsTrigger>
+  1202→  1202→              <TabsTrigger value="modulos" className="gap-1.5 font-bold">
+  1203→  1203→                <Layers className="h-4 w-4" aria-hidden /> Módulos
+  1204→  1204→              </TabsTrigger>
+  1205→  1205→              <TabsTrigger value="resultados" className="gap-1.5 font-bold">
+  1206→  1206→                <Globe2 className="h-4 w-4" aria-hidden /> Resultados
+  1207→  1207→                {nodes.size > 0 && (
+  1208→  1208→                  <span className="cap-mono ml-0.5 rounded-full bg-[var(--cap-cyan)] px-1.5 text-[0.7rem] font-extrabold text-[#04101f]">
+  1209→  1209→                    {nodes.size}
+  1210→  1210→                  </span>
+  1211→  1211→                )}
+  1212→  1212→              </TabsTrigger>
+  1213→  1213→            </TabsList>
+  1214→  1214→          </Tabs>
+  1215→  1215→        </div>
+  1216→  1216→
+  1217→  1217→        {/* ===== chips de módulos em rolagem horizontal (mobile) ===== */}
+  1218→  1218→        {showMobileChips && (
+  1219→  1219→          <div
+  1220→  1220→            className="cap-fade-x cap-scroll-slim -mx-1 flex gap-1.5 overflow-x-auto px-1 pb-1 lg:hidden"
+  1221→  1221→            role="group"
+  1222→  1222→            aria-label="Status dos módulos OSINT"
+  1223→  1223→          >
+  1224→  1224→            {OSINT_MODULES.map((m) => {
+  1225→  1225→              const st = modules[m.id]?.status ?? 'idle'
+  1226→  1226→              const dot =
+  1227→  1227→                st === 'running'
+  1228→  1228→                  ? 'bg-[#f5920b] animate-pulse'
+  1229→  1229→                  : st === 'done'
+  1230→  1230→                    ? 'bg-[#21a44a]'
+  1231→  1231→                    : st === 'error'
+  1232→  1232→                      ? 'bg-[#c0182b]'
+  1233→  1233→                      : st === 'empty'
+  1234→  1234→                        ? 'bg-[var(--cap-faint)]'
+  1235→  1235→                        : 'bg-[var(--cap-border-strong)]'
+  1236→  1236→              return (
+  1237→  1237→                <span
+  1238→  1238→                  key={m.id}
+  1239→  1239→                  className="flex shrink-0 items-center gap-1.5 rounded-full border-2 border-[var(--cap-border)] bg-[var(--cap-panel-raised)] px-2.5 py-0.5 text-[0.8rem] font-bold text-[var(--cap-text)]"
+  1240→  1240→                  title={modules[m.id]?.info ?? m.label}
+  1241→  1241→                >
+  1242→  1242→                  <span className={cn('inline-block h-2 w-2 rounded-full', dot)} aria-hidden />
+  1243→  1243→                  {m.label.split('·')[0]?.trim() ?? m.label}
+  1244→  1244→                </span>
+  1245→  1245→              )
+  1246→  1246→            })}
+  1247→  1247→          </div>
+  1248→  1248→        )}
+  1249→  1249→
+  1250→  1250→        {/* ===== grafo 3D (sempre no desktop; aba "Grafo" no mobile) ===== */}
+  1251→  1251→        <section
+  1252→  1252→          className={cn(
+  1253→  1253→            'cap-panel min-w-0 p-4 lg:col-start-2 lg:row-span-2 lg:row-start-1',
+  1254→  1254→            mobileTab !== 'grafo' && 'max-lg:hidden',
+  1255→  1255→          )}
+  1256→  1256→          aria-label="Mapa 3D da cadeia de dados"
+  1257→  1257→        >
+  1258→  1258→          <div className="mb-2 flex flex-wrap items-center gap-2">
+  1259→  1259→            <Network className="h-5 w-5 text-[var(--cap-cyan)]" aria-hidden />
+  1260→  1260→            <h3 className="cap-heading">Grafo 3D · cadeia de dados</h3>
+  1261→  1261→            <div className="ml-auto flex flex-wrap items-center gap-2">
+  1262→  1262→              {lastScanAt && (
+  1263→  1263→                <span
+  1264→  1264→                  className="cap-mono hidden items-center gap-1 text-[0.8rem] text-[var(--cap-faint)] md:flex"
+  1265→  1265→                  title={`Última varredura concluída em ${lastScanAt.toLocaleString('pt-BR')}`}
+  1266→  1266→                >
+  1267→  1267→                  <Clock className="h-3.5 w-3.5" aria-hidden /> {lastScanAt.toLocaleTimeString('pt-BR')}
+  1268→  1268→                </span>
+  1269→  1269→              )}
+  1270→  1270→              {scanning && (
+  1271→  1271→                <span className="flex items-center gap-1.5 rounded-full border-2 border-[#f5920b] bg-[#f5920b14] px-3 py-0.5 text-[0.85rem] font-extrabold text-[#b45309]">
+  1272→  1272→                  <Loader2 className="h-4 w-4 animate-spin" aria-hidden /> VARRENDO…
+  1273→  1273→                </span>
+  1274→  1274→              )}
+  1275→  1275→              <span className="cap-mono cap-num rounded border-2 border-[var(--cap-border)] px-2 py-0.5 text-[0.85rem] font-bold text-[var(--cap-dim)]">
+  1276→  1276→                {nodes.size} entidades · {edges.length} conexões
+  1277→  1277→              </span>
+  1278→  1278→              <Button
+  1279→  1279→                type="button"
+  1280→  1280→                size="sm"
+  1281→  1281→                variant="outline"
+  1282→  1282→                onClick={toggleFullscreen}
+  1283→  1283→                aria-pressed={fsActive}
+  1284→  1284→                title="Alternar tela cheia (o navegador também sai com ESC)"
+  1285→  1285→              >
+  1286→  1286→                <Maximize2 className="mr-1 h-4 w-4" aria-hidden /> Tela cheia
+  1287→  1287→              </Button>
+  1288→  1288→            </div>
+  1289→  1289→          </div>
+  1290→  1290→
+  1291→  1291→          <GraphStage
+  1292→  1292→            apiRef={apiRef}
+  1293→  1293→            selectedId={selectedId}
+  1294→  1294→            onSelect={setSelectedId}
+  1295→  1295→            nodeCount={nodes.size}
+  1296→  1296→            scanning={scanning}
+  1297→  1297→            targetInfo={targetInfo}
+  1298→  1298→            legend={legend}
+  1299→  1299→          />
+  1300→  1300→
+  1301→  1301→          <p className="mt-2 text-[0.85rem] text-[var(--cap-faint)]">
+  1302→  1302→            Arraste para girar · scroll para zoom · clique num orbe para investigar · clique fora para limpar a seleção · tecla “/” foca a
+  1303→  1303→            busca.
+  1304→  1304→          </p>
+  1305→  1305→        </section>
+  1306→  1306→
+  1307→  1307→        {/* ===== rail de módulos + resumo (desktop sempre; aba "Módulos" no mobile) ===== */}
+  1308→  1308→        <ModulesPanel
+  1309→  1309→          modules={modules}
+  1310→  1310→          modulesOk={modulesOk}
+  1311→  1311→          modulesRun={modulesRun}
+  1312→  1312→          scanning={scanning}
+  1313→  1313→          railOpen={railOpen}
+  1314→  1314→          onToggleRail={() => setRailOpen((v) => !v)}
+  1315→  1315→          summary={summary}
+  1316→  1316→          lastScanAt={lastScanAt}
+  1317→  1317→          className={cn('lg:col-start-1 lg:row-start-2', mobileTab !== 'modulos' && 'max-lg:hidden')}
+  1318→  1318→        />
+  1319→  1319→
+  1320→  1320→        {/* ===== coluna direita: inspector (desktop) + entidades ===== */}
+  1321→  1321→        <div className="flex min-w-0 flex-col gap-4 lg:col-start-3 lg:row-span-2 lg:row-start-1">
+  1322→  1322→          <section className="cap-panel p-4 max-lg:hidden" aria-label="Inspector do nó selecionado">
+  1323→  1323→            <div className="mb-2 flex items-center gap-2">
+  1324→  1324→              <BadgeCheck className="h-5 w-5 text-[var(--cap-cyan)]" aria-hidden />
+  1325→  1325→              <h3 className="cap-heading">Inspector</h3>
+  1326→  1326→              {selected && (
+  1327→  1327→                <span className="cap-mono ml-auto text-[0.85rem] font-bold text-[var(--cap-dim)]">
+  1328→  1328→                  {Object.keys(selected.meta ?? {}).length} campos
+  1329→  1329→                </span>
+  1330→  1330→              )}
+  1331→  1331→            </div>
+  1332→  1332→            {!selected ? (
+  1333→  1333→              <p className="py-6 text-center text-[0.95rem] text-[var(--cap-dim)]">
+  1334→  1334→                Selecione um nó no mapa 3D (ou na lista de entidades) para ver <strong>todos</strong> os dados coletados — nada é
+  1335→  1335→                truncado.
+  1336→  1336→              </p>
+  1337→  1337→            ) : (
+  1338→  1338→              <InspectorContent node={selected} onCopy={copyText} />
+  1339→  1339→            )}
+  1340→  1340→          </section>
+  1341→  1341→
+  1342→  1342→          <EntitiesPanel
+  1343→  1343→            grouped={grouped}
+  1344→  1344→            selectedId={selectedId}
+  1345→  1345→            onSelect={handleSelectFromList}
+  1346→  1346→            nodeCount={nodes.size}
+  1347→  1347→            scanning={scanning}
+  1348→  1348→            modulesOk={modulesOk}
+  1349→  1349→            modulesRun={modulesRun}
+  1350→  1350→            className={cn(mobileTab !== 'resultados' && 'max-lg:hidden')}
+  1351→  1351→          />
+  1352→  1352→        </div>
+  1353→  1353→      </div>
+  1354→  1354→
+  1355→  1355→      {/* inspector em bottom sheet (mobile) — portal, funciona acima de tudo */}
+  1356→  1356→      {isMobile && selected && (
+  1357→  1357→        <Drawer
+  1358→  1358→          open={!fsActive}
+  1359→  1359→          onOpenChange={(o) => {
+  1360→  1360→            if (!o) setSelectedId(null)
+  1361→  1361→          }}
+  1362→  1362→        >
+  1363→  1363→          <DrawerContent className="h-[70vh]" aria-describedby={undefined}>
+  1364→  1364→            <DrawerHeader className="p-4 pb-2 text-left">
+  1365→  1365→              <div className="flex items-center gap-2">
+  1366→  1366→                <BadgeCheck className="h-5 w-5 shrink-0 text-[var(--cap-cyan)]" aria-hidden />
+  1367→  1367→                <DrawerTitle className="cap-heading truncate text-[1rem]">
+  1368→  1368→                  Inspector · {OSINT_TYPE_LABEL[selected.type]}
+  1369→  1369→                </DrawerTitle>
+  1370→  1370→                <Button
+  1371→  1371→                  type="button"
+  1372→  1372→                  size="icon"
+  1373→  1373→                  variant="ghost"
+  1374→  1374→                  className="ml-auto h-8 w-8 shrink-0"
+  1375→  1375→                  onClick={() => setSelectedId(null)}
+  1376→  1376→                  aria-label="Fechar inspector"
+  1377→  1377→                >
+  1378→  1378→                  <X className="h-4 w-4" aria-hidden />
+  1379→  1379→                </Button>
+  1380→  1380→              </div>
+  1381→  1381→              <DrawerDescription className="sr-only">
+  1382→  1382→                Dados completos da entidade selecionada no grafo OSINT.
+  1383→  1383→              </DrawerDescription>
+  1384→  1384→            </DrawerHeader>
+  1385→  1385→            <div className="cap-scroll-slim min-h-0 flex-1 overflow-y-auto px-4 pb-6">
+  1386→  1386→              <InspectorContent node={selected} onCopy={copyText} />
+  1387→  1387→            </div>
+  1388→  1388→          </DrawerContent>
+  1389→  1389→        </Drawer>
+  1390→  1390→      )}
+  1391→  1391→
+  1392→  1392→      <p className="px-1 text-[0.85rem] leading-relaxed text-[var(--cap-faint)]">
+  1393→  1393→        <Download className="mr-1 inline h-4 w-4" aria-hidden />
+  1394→  1394→        <strong>Uso responsável:</strong> recon restrito a fontes públicas, para defesa e educação. Consulte apenas alvos
+  1395→  1395→        que você tem autorização para investigar; respeite os termos de cada fonte (crt.sh, Wayback, HackerTarget, ip-api,
+  1396→  1396→        XposedOrNot, Gravatar, GitHub, Reddit) e a LGPD. APIs que exigem chave (Shodan, VirusTotal, HaveIBeenPwned) são
+  1397→  1397→        disponibilizadas como links prontos no inspector.
+  1398→  1398→      </p>
+  1399→  1399→    </div>
+  1400→  1400→  )
+  1401→  1401→}
+  1402→  1402→

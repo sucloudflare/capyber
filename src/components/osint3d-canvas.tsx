@@ -30,6 +30,8 @@ interface Props {
   apiRef: { current: Osint3DApi | null }
   selectedId: string | null
   onSelect: (id: string | null) => void
+  /** chamado quando o canvas terminou de montar e a API está pronta em apiRef */
+  onReady?: () => void
 }
 
 /* ============ texturas ============ */
@@ -119,7 +121,7 @@ function biasOf(t: OsintType): THREE.Vector3 {
   return v
 }
 
-export default function Osint3DCanvas({ apiRef, selectedId, onSelect }: Props) {
+export default function Osint3DCanvas({ apiRef, selectedId, onSelect, onReady }: Props) {
   const mountRef = useRef<HTMLDivElement>(null)
   const hoverRef = useRef<string | null>(null)
   const [hoverInfo, setHoverInfo] = useState<{ x: number; y: number; label: string; sub: string } | null>(null)
@@ -357,6 +359,9 @@ export default function Osint3DCanvas({ apiRef, selectedId, onSelect }: Props) {
       zoomOut: () => dolly(1.28),
       resetView,
     }
+
+    // avisa o pai: novo canvas pronto (ele reidrata nós/arestas já descobertos)
+    onReady?.()
 
     /* ---- interação: raycaster ---- */
     const raycaster = new THREE.Raycaster()

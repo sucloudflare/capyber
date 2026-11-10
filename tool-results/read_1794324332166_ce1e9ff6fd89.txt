@@ -1,0 +1,654 @@
+     1→'use client'
+     2→
+     3→// CAPYBER — painel SOC de defesa de endpoints (motor CAPYCORE em tempo real via socket.io).
+     4→// Portão de autenticação profissional (login/MFA/visitante) + tutorial RPG + livro 3D + CTF.
+     5→
+     6→import { useCallback, useEffect, useRef, useState } from 'react'
+     7→import dynamic from 'next/dynamic'
+     8→import { ScrollArea } from '@/components/ui/scroll-area'
+     9→import { ClipboardList, Zap, LogIn, Lock, Sparkles } from 'lucide-react'
+    10→import { getSocket } from '@/lib/socket'
+    11→import { vigia } from '@/lib/voice'
+    12→import type { AuditEntry, Device, Stats, ThreatEvent } from '@/lib/types'
+    13→import { KB_STATS } from '@/lib/kb'
+    14→import {
+    15→  AlertWorkbench,
+    16→  FleetMini,
+    17→  OriginPanel,
+    18→  RadarPanel,
+    19→  StatsBar,
+    20→  ThreatFeed,
+    21→} from '@/components/dashboard'
+    22→import { LabView } from '@/components/lab-view'
+    23→import { PlanView } from '@/components/plan-view'
+    24→import { FleetView } from '@/components/fleet-view'
+    25→import { Overview, SIDE_NAV, type View } from '@/components/overview'
+    26→import { TrilhaView3D } from '@/components/trilha3d-view'
+    27→import { OsintView } from '@/components/osint-view'
+    28→import { CopilotPanel } from '@/components/copilot'
+    29→import { MascotChat } from '@/components/mascot-chat'
+    30→import { VigiaToggle, useVigia } from '@/components/vigia-bar'
+    31→import { CookieConsent } from '@/components/privacy/cookie-consent'
+    32→import { PrivacyTrigger } from '@/components/privacy/privacy-dialog'
+    33→import { ProjectDownload } from '@/components/download/project-download'
+    34→import { markTutorialDone, onTutorialEvent, watchTutorialComplete } from '@/lib/tutorial-bus'
+    35→import { CapShield, CapyBadge, GateSpiral } from '@/components/art'
+    36→import { useLegacyProgress } from '@/lib/legacy'
+    37→import { MenuMinButton, MenuHint, useMenuMin } from '@/components/menu-min'
+    38→import { AuthProvider, useAuth } from '@/components/auth/guest-context'
+    39→import { AuthGate } from '@/components/auth/auth-gate'
+    40→import { UserMenu, type SafeUserLike } from '@/components/auth/user-menu'
+    41→import { RpgTutorial, TutorialFab } from '@/components/tutorial/rpg-tutorial'
+    42→import {
+    43→  CommandPalette,
+    44→  ShortcutsHelp,
+    45→  ScrollTopButton,
+    46→  WelcomeToast,
+    47→  NotifyBell,
+    48→  notifyCritical,
+    49→  useViewMeta,
+    50→  lastView,
+    51→} from '@/components/pro-kit'
+    52→
+    53→const Globe3D = dynamic(() => import('@/components/globe3d'), {
+    54→  ssr: false,
+    55→  loading: () => (
+    56→    <div className="flex h-[340px] w-full flex-col items-center justify-center gap-3 sm:h-[420px] lg:h-[500px]">
+    57→      <GateSpiral size={64} spin title="Portal abrindo" />
+    58→    </div>
+    59→  ),
+    60→})
+    61→
+    62→const Book3DView = dynamic(() => import('@/components/book3d-view').then((m) => m.Book3DView), {
+    63→  ssr: false,
+    64→  loading: () => (
+    65→    <div className="flex h-[420px] w-full flex-col items-center justify-center gap-3">
+    66→      <GateSpiral size={56} spin title="Abrindo o Códice" />
+    67→      <p className="text-base font-bold text-[#7cb6ec]">Encadernando 190+ páginas…</p>
+    68→    </div>
+    69→  ),
+    70→})
+    71→
+    72→const GhostCtf = dynamic(() => import('@/components/ctf/ghost-ctf').then((m) => m.GhostCtf), {
+    73→  ssr: false,
+    74→  loading: () => (
+    75→    <div className="flex h-[420px] w-full flex-col items-center justify-center gap-3">
+    76→      <GateSpiral size={56} spin title="Convocando o caso" />
+    77→      <p className="text-base font-bold text-[#7cb6ec]">Abrindo o dossiê do fantasma…</p>
+    78→    </div>
+    79→  ),
+    80→})
+    81→
+    82→const ScrollView = dynamic(() => import('@/components/scroll3d'), {
+    83→  ssr: false,
+    84→  loading: () => (
+    85→    <div className="flex h-[420px] w-full flex-col items-center justify-center gap-3">
+    86→      <GateSpiral size={56} spin title="Desenrolando o pergaminho" />
+    87→      <p className="text-base font-bold text-[#7cb6ec]">Selos de engenharia social a caminho…</p>
+    88→    </div>
+    89→  ),
+    90→})
+    91→
+    92→const LegacyView = dynamic(
+    93→  () => import('@/components/legacy/legacy-view').then((m) => m.LegacyView),
+    94→  {
+    95→    ssr: false,
+    96→    loading: () => (
+    97→      <div className="flex h-[420px] w-full flex-col items-center justify-center gap-3">
+    98→        <GateSpiral size={56} spin title="Abrindo o cofre do Legado" />
+    99→        <p className="text-base font-bold text-[#7cb6ec]">Verificando suas conquistas…</p>
+   100→      </div>
+   101→    ),
+   102→  },
+   103→)
+   104→
+   105→const PhoneDefense = dynamic(
+   106→  () => import('@/components/phone/phone-defense').then((m) => m.PhoneDefenseView),
+   107→  {
+   108→    ssr: false,
+   109→    loading: () => (
+   110→      <div className="flex h-[420px] w-full flex-col items-center justify-center gap-3">
+   111→        <GateSpiral size={56} spin title="Ligando o celular" />
+   112→        <p className="text-base font-bold text-[#7cb6ec]">Carregando o desafio do celular…</p>
+   113→      </div>
+   114→    ),
+   115→  },
+   116→)
+   117→
+   118→const StealthView = dynamic(
+   119→  () => import('@/components/stealth/stealth-view').then((m) => m.StealthView),
+   120→  {
+   121→    ssr: false,
+   122→    loading: () => (
+   123→      <div className="flex h-[420px] w-full flex-col items-center justify-center gap-3">
+   124→        <GateSpiral size={56} spin title="Abrindo a Sala Segura" />
+   125→        <p className="text-base font-bold text-[#7cb6ec]">Montando o quarto do operador…</p>
+   126→      </div>
+   127→    ),
+   128→  },
+   129→)
+   130→
+   131→// fonte única de navegação (mesma lista usada na nav lateral do Projeto)
+   132→const NAV = SIDE_NAV
+   133→
+   134→const VIEW_IDS = NAV.map((n) => n.id)
+   135→
+   136→const DEFCON_STYLE: Record<number, { c: string; label: string }> = {
+   137→  5: { c: '#21a44a', label: 'DEFCON 5 · TRANQUILO' },
+   138→  4: { c: '#21a44a', label: 'DEFCON 4 · ATENTO' },
+   139→  3: { c: '#d97706', label: 'DEFCON 3 · ALERTA' },
+   140→  2: { c: '#d97706', label: 'DEFCON 2 · SEVERO' },
+   141→  1: { c: '#c0182b', label: 'DEFCON 1 · CRÍTICO' },
+   142→}
+   143→
+   144→function isView(v: string): v is View {
+   145→  return (VIEW_IDS as string[]).includes(v)
+   146→}
+   147→
+   148→function AuditTrail({ audit }: { audit: AuditEntry[] }) {
+   149→  const [actor, setActor] = useState<'TODOS' | AuditEntry['actor']>('TODOS')
+   150→  const [q, setQ] = useState('')
+   151→  const actorColor: Record<AuditEntry['actor'], string> = {
+   152→    OPERADOR: '#2569b8',
+   153→    COPILOTO_IA: '#8b5cf6',
+   154→    MOTOR: '#21a44a',
+   155→  }
+   156→  const filtered = audit.filter(
+   157→    (a) =>
+   158→      (actor === 'TODOS' || a.actor === actor) &&
+   159→      (!q || a.detail.toLowerCase().includes(q.toLowerCase()))
+   160→  )
+   161→  return (
+   162→    <section className="cap-panel p-4" aria-label="Trilha de auditoria">
+   163→      <div className="mb-2 flex flex-wrap items-center gap-2">
+   164→        <ClipboardList className="h-5 w-5 text-[var(--cap-cyan)]" aria-hidden />
+   165→        <h3 className="cap-heading">Auditoria</h3>
+   166→        <span className="cap-mono text-base text-[var(--cap-dim)]">{filtered.length} registros</span>
+   167→        <button
+   168→          onClick={() => window.print()}
+   169→          className="cap-btn-ghost ml-auto hidden min-h-[34px] px-3 text-base font-bold sm:inline-flex"
+   170→          title="Imprimir relatório executivo (Ctrl+P)"
+   171→        >
+   172→          Relatório PDF
+   173→        </button>
+   174→      </div>
+   175→      <div className="mb-2 flex flex-wrap items-center gap-1">
+   176→        {(['TODOS', 'OPERADOR', 'COPILOTO_IA', 'MOTOR'] as const).map((a) => (
+   177→          <button
+   178→            key={a}
+   179→            onClick={() => setActor(a)}
+   180→            aria-pressed={actor === a}
+   181→            className={`rounded-lg border-2 px-2 py-0.5 text-base font-semibold transition-colors ${
+   182→              actor === a
+   183→                ? 'border-[var(--cap-cyan)]/60 bg-[var(--cap-cyan)]/10 text-[var(--cap-bright)]'
+   184→                : 'border-[var(--cap-border)] text-[var(--cap-dim)] hover:text-[var(--cap-bright)]'
+   185→            }`}
+   186→          >
+   187→            {a === 'TODOS' ? 'Todos' : a === 'COPILOTO_IA' ? 'IA' : a === 'OPERADOR' ? 'Humano' : 'Motor'}
+   188→          </button>
+   189→        ))}
+   190→        <input
+   191→          value={q}
+   192→          onChange={(e) => setQ(e.target.value)}
+   193→          placeholder="Filtrar ações…"
+   194→          className="cap-input ml-auto h-8 w-full max-w-[200px] px-2 text-base sm:w-auto"
+   195→          aria-label="Filtrar registros de auditoria"
+   196→        />
+   197→      </div>
+   198→      <ScrollArea className="h-[170px]">
+   199→        <ul className="space-y-1.5 pr-2">
+   200→          {filtered.length === 0 && (
+   201→            <li className="py-6 text-center text-base text-[var(--cap-dim)]">
+   202→              Nenhuma ação registrada para este filtro.
+   203→            </li>
+   204→          )}
+   205→          {filtered.map((a, i) => (
+   206→            <li
+   207→              key={a.id}
+   208→              className={`cap-fade-in flex items-start gap-2 rounded-lg px-1.5 py-1 text-base transition-colors hover:bg-[#e3f0ff] ${
+   209→                i % 2 === 1 ? 'bg-[var(--cap-panel-raised)]' : ''
+   210→              }`}
+   211→            >
+   212→              <span
+   213→                className="cap-mono mt-0.5 shrink-0 rounded px-1 py-0.5 text-base font-bold"
+   214→                style={{ color: actorColor[a.actor], background: `${actorColor[a.actor]}14` }}
+   215→              >
+   216→                {a.actor === 'COPILOTO_IA' ? 'IA' : a.actor === 'OPERADOR' ? 'HUMANO' : 'MOTOR'}
+   217→              </span>
+   218→              <p className="min-w-0 text-[var(--cap-text)]">
+   219→                <span className="cap-mono mr-1 text-base text-[var(--cap-faint)]">
+   220→                  {new Date(a.ts).toLocaleTimeString('pt-BR')}
+   221→                </span>
+   222→                {a.detail}
+   223→              </p>
+   224→            </li>
+   225→          ))}
+   226→        </ul>
+   227→      </ScrollArea>
+   228→    </section>
+   229→  )
+   230→}
+   231→
+   232→export default function Page() {
+   233→  return (
+   234→    <AuthProvider>
+   235→      <PageInner />
+   236→    </AuthProvider>
+   237→  )
+   238→}
+   239→
+   240→function PageInner() {
+   241→  const { user, isGuest, isAuthed, ready, signIn, signOut } = useAuth()
+   242→  const [view, setView] = useState<View>('projeto')
+   243→  const [connected, setConnected] = useState(false)
+   244→  const [stats, setStats] = useState<Stats | null>(null)
+   245→  const [events, setEvents] = useState<ThreatEvent[]>([])
+   246→  const [devices, setDevices] = useState<Device[]>([])
+   247→  const [audit, setAudit] = useState<AuditEntry[]>([])
+   248→  const [selected, setSelected] = useState<ThreatEvent | null>(null)
+   249→  const [planRef, setPlanRef] = useState<string | null>(null)
+   250→  const [chatOpen, setChatOpen] = useState(false)
+   251→  const vigiaState = useVigia()
+   252→  const bootedRef = useRef(false)
+   253→  const { menuMin, setMenuMin, toggleMenuMin } = useMenuMin()
+   254→
+   255→  useViewMeta(view)
+   256→
+   257→  // restaura a última visão visitada (evita mismatch de hidratação: aplica pós-mount)
+   258→  useEffect(() => {
+   259→    const t = setTimeout(() => {
+   260→      const v = lastView()
+   261→      if (v && isView(v) && window.location.hash.replace('#', '') === '') setView(v)
+   262→    }, 0)
+   263→    return () => clearTimeout(t)
+   264→  }, [])
+   265→
+   266→  // hash → view (deep links compartilháveis + botão voltar)
+   267→  useEffect(() => {
+   268→    const apply = () => {
+   269→      const h = window.location.hash.replace('#', '')
+   270→      if (isView(h)) {
+   271→        setView(h)
+   272→        window.scrollTo({ top: 0, behavior: 'smooth' })
+   273→      }
+   274→    }
+   275→    apply()
+   276→    window.addEventListener('hashchange', apply)
+   277→    return () => window.removeEventListener('hashchange', apply)
+   278→  }, [])
+   279→
+   280→  // atalhos: 1–9 navegam, V alterna a voz da VIGIA, F usa a tela cheia da view
+   281→  useEffect(() => {
+   282→    const onKey = (e: KeyboardEvent) => {
+   283→      // não sequestrar atalhos do navegador/sistema (Ctrl+V, Cmd+1, Alt+…)
+   284→      if (e.ctrlKey || e.metaKey || e.altKey) return
+   285→      const el = document.activeElement
+   286→      if (el instanceof HTMLInputElement || el instanceof HTMLTextAreaElement) return
+   287→      const idx = Number(e.key) - 1
+   288→      if (idx >= 0 && idx < VIEW_IDS.length) {
+   289→        window.location.hash = VIEW_IDS[idx]
+   290→      } else if (e.key.toLowerCase() === 'v') {
+   291→        vigia.toggle()
+   292→      } else if (e.key.toLowerCase() === 'm') {
+   293→        toggleMenuMin() // M: minimiza/mostra o menu do topo (tela livre)
+   294→      }
+   295→    }
+   296→    window.addEventListener('keydown', onKey)
+   297→    return () => window.removeEventListener('keydown', onKey)
+   298→  }, [toggleMenuMin])
+   299→
+   300→  // conexão com o motor CAPYCORE
+   301→  useEffect(() => {
+   302→    const s = getSocket()
+   303→
+   304→    const onConnect = () => setConnected(true)
+   305→    const onDisconnect = () => setConnected(false)
+   306→    const onStats = (data: Stats) => setStats(data)
+   307→    const onDevices = (data: Device[]) => setDevices(data)
+   308→    const onSnapshot = (data: { events: ThreatEvent[] }) => {
+   309→      setEvents(data.events)
+   310→      if (data.events[0]) setSelected((cur) => cur ?? data.events[0])
+   311→    }
+   312→    const onAuditSnapshot = (data: AuditEntry[]) => setAudit(data)
+   313→    const onAuditEntry = (data: AuditEntry) => setAudit((prev) => [data, ...prev].slice(0, 60))
+   314→
+   315→    const onThreatEvent = (ev: ThreatEvent) => {
+   316→      setEvents((prev) => {
+   317→        const idx = prev.findIndex((e) => e.id === ev.id)
+   318→        if (idx === -1) return [ev, ...prev].slice(0, 80)
+   319→        const next = [...prev]
+   320→        next[idx] = ev
+   321→        return next
+   322→      })
+   323→      if (ev.status === 'DETECTADO') setSelected(ev)
+   324→
+   325→      const priority = ev.severity === 'CRITICA' && ev.status === 'DETECTADO' ? 2 : 1
+   326→      if (ev.status === 'DETECTADO' || ev.status === 'NEUTRALIZADO') {
+   327→        vigia.speak(ev.voiceLine, priority)
+   328→      } else if (ev.status === 'MITIGANDO' && (ev.severity === 'CRITICA' || ev.severity === 'ALTA')) {
+   329→        vigia.speak(ev.voiceLine, 1)
+   330→      }
+   331→
+   332→      // notificação do navegador quando crítico e a aba está oculta
+   333→      if (ev.severity === 'CRITICA' && ev.status === 'DETECTADO') {
+   334→        notifyCritical(`Ameaça crítica: ${ev.title}`, `${ev.voiceLine} — alvo: ${ev.target?.name ?? 'endpoint'}`)
+   335→      }
+   336→    }
+   337→
+   338→    s.on('connect', onConnect)
+   339→    s.on('disconnect', onDisconnect)
+   340→    s.on('stats:update', onStats)
+   341→    s.on('devices:update', onDevices)
+   342→    s.on('events:snapshot', onSnapshot)
+   343→    s.on('audit:snapshot', onAuditSnapshot)
+   344→    s.on('audit:entry', onAuditEntry)
+   345→    s.on('threat:event', onThreatEvent)
+   346→
+   347→    if (s.connected) queueMicrotask(onConnect)
+   348→
+   349→    return () => {
+   350→      s.off('connect', onConnect)
+   351→      s.off('disconnect', onDisconnect)
+   352→      s.off('stats:update', onStats)
+   353→      s.off('devices:update', onDevices)
+   354→      s.off('events:snapshot', onSnapshot)
+   355→      s.off('audit:snapshot', onAuditSnapshot)
+   356→      s.off('audit:entry', onAuditEntry)
+   357→      s.off('threat:event', onThreatEvent)
+   358→    }
+   359→  }, [])
+   360→
+   361→  // primeira narração da VIGIA — só APÓS interação (Chrome exige gesto do
+   362→  // usuário para speechSynthesis; falar no mount falha e não repeta)
+   363→  useEffect(() => {
+   364→    const boot = () => {
+   365→      if (!bootedRef.current) {
+   366→        bootedRef.current = true
+   367→        vigia.boot()
+   368→      }
+   369→    }
+   370→    window.addEventListener('pointerdown', boot, { once: true })
+   371→    window.addEventListener('keydown', boot, { once: true })
+   372→    return () => {
+   373→      window.removeEventListener('pointerdown', boot)
+   374→      window.removeEventListener('keydown', boot)
+   375→    }
+   376→  }, [])
+   377→
+   378→  // GATE DE ÁUDIO: a voz da VIGIA só destrava DEPOIS do login E do tutorial
+   379→  // (concluído ou pulado). Enquanto locked, speak() é no-op — nem os eventos
+   380→  // do motor CAPYCORE falam antes da hora.
+   381→  useEffect(() => {
+   382→    if (!isAuthed) return
+   383→    const unlock = () => vigia.unlock()
+   384→    const offWatch = watchTutorialComplete(unlock)
+   385→    const offBus = onTutorialEvent((e) => {
+   386→      if (e.type === 'skip') {
+   387→        // persiste a decisão de pular: a voz destrava agora e nas próximas sessões
+   388→        markTutorialDone()
+   389→        unlock()
+   390→      }
+   391→    })
+   392→    return () => {
+   393→      offWatch()
+   394→      offBus()
+   395→    }
+   396→  }, [isAuthed])
+   397→
+   398→  // reagenda o scroll do plano, sempre limpando o timer anterior
+   399→  const scrollTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
+   400→  useEffect(() => () => {
+   401→    if (scrollTimerRef.current) clearTimeout(scrollTimerRef.current)
+   402→  }, [])
+   403→
+   404→  const goPlan = useCallback((ref: string) => {
+   405→    setPlanRef(ref)
+   406→    window.location.hash = 'plano'
+   407→    if (scrollTimerRef.current) clearTimeout(scrollTimerRef.current)
+   408→    scrollTimerRef.current = setTimeout(() => {
+   409→      document.getElementById(`plan-${ref}`)?.scrollIntoView({ behavior: 'smooth', block: 'center' })
+   410→    }, 220)
+   411→  }, [])
+   412→
+   413→  const defcon = DEFCON_STYLE[stats?.defcon ?? 5]
+   414→  const legacy = useLegacyProgress()
+   415→
+   416→  // Portão de autenticação: splash de restauração → login profissional → dashboard
+   417→  if (!ready) {
+   418→    return (
+   419→      <div className="cap-bg-grid flex min-h-screen flex-col items-center justify-center gap-6">
+   420→        <div className="cap-splash-halo">
+   421→          <GateSpiral size={72} spin title="Restaurando sessão" />
+   422→        </div>
+   423→        <p className="cap-mono cap-fade-in text-base font-bold text-[var(--cap-text)]">Restaurando sessão segura…</p>
+   424→      </div>
+   425→    )
+   426→  }
+   427→
+   428→  if (!isAuthed) {
+   429→    return <AuthGate onSuccess={(u) => signIn(u as SafeUserLike | null)} />
+   430→  }
+   431→
+   432→  return (
+   433→    <div className="cap-bg-grid relative flex min-h-screen flex-col">
+   434→      {/* orbes de luz ambiente (G02) — puramente decorativos */}
+   435→      <div className="cap-orb cap-orb-a" aria-hidden />
+   436→      <div className="cap-orb cap-orb-b" aria-hidden />
+   437→
+   438→      {/* acessibilidade: pular direto para o conteúdo */}
+   439→      <a
+   440→        href="#conteudo-principal"
+   441→        className="sr-only focus:not-sr-only focus:absolute focus:left-3 focus:top-3 focus:z-[100] focus:rounded-lg focus:bg-[var(--cap-ink)] focus:px-4 focus:py-2 focus:text-white"
+   442→      >
+   443→        Pular para o conteúdo
+   444→      </a>
+   445→
+   446→      <header className="cap-glass-deep sticky top-0 z-40 border-b border-[var(--cap-border)]">
+   447→        <span className="cap-header-accent" aria-hidden />
+   448→        <div
+   449→          className={`mx-auto flex w-full max-w-[1560px] flex-wrap items-center gap-x-4 px-3 sm:px-5 ${
+   450→            menuMin ? 'gap-y-1 py-1' : 'gap-y-2 py-2'
+   451→          }`}
+   452→        >
+   453→          <a
+   454→            href="#projeto"
+   455→            className="cap-skew-plate flex items-center gap-2 px-3 py-1 sm:gap-2.5 sm:px-4"
+   456→            aria-label="Ir para a apresentação do CAPYBER"
+   457→          >
+   458→            <CapShield size={menuMin ? 30 : 46} />
+   459→            <span
+   460→              className={`cap-logo leading-none ${menuMin ? 'text-[1.05rem]' : 'text-[1.35rem] sm:text-[1.7rem]'}`}
+   461→            >
+   462→              CAPYBER
+   463→            </span>
+   464→          </a>
+   465→
+   466→          <nav
+   467→            className={`order-3 w-full pb-1 sm:order-2 sm:w-auto ${menuMin ? 'hidden' : ''}`}
+   468→            aria-label="Navegação principal"
+   469→          >
+   470→            <div className="cap-nav-bar cap-nav-grid">
+   471→              {NAV.map((n, i) => (
+   472→                <a
+   473→                  key={n.id}
+   474→                  href={`#${n.id}`}
+   475→                  className="cap-tab"
+   476→                  data-tut={`nav-${n.id}`}
+   477→                  data-state={view === n.id ? 'active' : 'inactive'}
+   478→                  aria-current={view === n.id ? 'page' : undefined}
+   479→                  title={n.id === 'legado' && !legacy.unlocked ? 'Legado — conclua todas as experiências para desbloquear' : `Atalho: ${i + 1}`}
+   480→                >
+   481→                  <n.icon className="h-5 w-5 shrink-0" aria-hidden />
+   482→                  <span className="cap-tab-label">{n.label}</span>
+   483→                  {n.id === 'legado' && (
+   484→                    <span
+   485→                      aria-hidden
+   486→                      className={`absolute right-1 top-1 flex h-3.5 w-3.5 items-center justify-center rounded-full ${
+   487→                        legacy.unlocked ? 'bg-[#21a44a] text-white' : 'bg-[#10315c]/70 text-[#ffb020]'
+   488→                      }`}
+   489→                    >
+   490→                      {legacy.unlocked ? <Sparkles className="h-2.5 w-2.5" /> : <Lock className="h-2.5 w-2.5" />}
+   491→                    </span>
+   492→                  )}
+   493→                </a>
+   494→              ))}
+   495→            </div>
+   496→          </nav>
+   497→
+   498→          <div className="order-2 ml-auto flex items-center gap-1.5 sm:order-3 sm:gap-2">
+   499→            {/* Tela Livre (opcional): minimiza o menu do topo e ganha espaço */}
+   500→            <MenuMinButton min={menuMin} onToggle={toggleMenuMin} />
+   501→            <span
+   502→              className={`rounded-full border-2 px-2.5 py-1 text-base font-bold tracking-wide ${
+   503→                menuMin ? 'hidden' : 'hidden lg:inline-block'
+   504→              } ${(stats?.defcon ?? 5) <= 2 ? 'cap-defcon-hot' : ''}`}
+   505→              style={{ color: defcon.c, borderColor: `${defcon.c}88`, background: `${defcon.c}14` }}
+   506→              title="Nível de prontidão baseado nas ameaças ativas"
+   507→              data-tut="defcon-badge"
+   508→            >
+   509→              {defcon.label}
+   510→            </span>
+   511→            <VigiaToggle />
+   512→            <NotifyBell />
+   513→            <span
+   514→              className={`flex items-center gap-1.5 rounded-full border-2 px-2 py-1 text-base font-extrabold tracking-wide sm:px-3 ${
+   515→                menuMin ? 'max-sm:hidden' : ''
+   516→              } ${
+   517→                connected
+   518→                  ? 'border-[#c76e00]/60 bg-gradient-to-b from-[#ffb24d] to-[#f5920b] text-[#10315c] shadow-[0_2px_10px_rgba(245,146,11,0.45)]'
+   519→                  : 'cap-blink border-[#7a0a18]/60 bg-gradient-to-b from-[#e0243a] to-[#b01226] text-white'
+   520→              }`}
+   521→              data-tut="motor-status"
+   522→            >
+   523→              <Zap className="h-4 w-4" aria-hidden />
+   524→              <span className="hidden sm:inline">{connected ? 'MOTOR ONLINE' : 'MOTOR OFFLINE'}</span>
+   525→            </span>
+   526→            {user ? (
+   527→              <UserMenu
+   528→                user={user}
+   529→                onLogout={() => signOut()}
+   530→                onUserUpdated={(u) => signIn(u)}
+   531→              />
+   532→            ) : isGuest ? (
+   533→              <button
+   534→                onClick={() => signOut()}
+   535→                className="cap-btn-steel flex min-h-[36px] items-center gap-1.5 px-3 text-base font-extrabold"
+   536→                title="Sair do modo visitante e entrar com sua conta"
+   537→              >
+   538→                <LogIn className="h-4 w-4" aria-hidden />
+   539→                ENTRAR
+   540→              </button>
+   541→            ) : null}
+   542→          </div>
+   543→        </div>
+   544→      </header>
+   545→
+   546→      <main id="conteudo-principal" tabIndex={-1} className="relative z-[1] mx-auto w-full max-w-[1560px] flex-1 px-2 pb-8 pt-4 sm:px-5 2xl:max-w-[1840px]">
+   547→        {/* transição cinematográfica entre visões (G08) */}
+   548→        <div key={view} className="cap-view-enter">
+   549→          {view === 'projeto' && (
+   550→            <Overview
+   551→              view={view}
+   552→              onEnter={setView}
+   553→              onOpenChat={() => setChatOpen(true)}
+   554→              stats={stats}
+   555→              events={events}
+   556→              devices={devices}
+   557→              connected={connected}
+   558→            />
+   559→          )}
+   560→
+   561→          {view === 'comando' && (
+   562→            <div className="space-y-4">
+   563→              <StatsBar stats={stats} connected={connected} />
+   564→
+   565→              <div className="grid gap-4 lg:grid-cols-3">
+   566→                <div className="space-y-4 lg:col-span-2">
+   567→                  <div className="cap-panel cap-scanline relative overflow-hidden p-4">
+   568→                    <h2 className="cap-heading mb-2">Mapa global de ameaças</h2>
+   569→                    <Globe3D events={events} />
+   570→                  </div>
+   571→                  <AlertWorkbench event={selected} onGoPlan={goPlan} />
+   572→                  <CopilotPanel events={events} devices={devices} connected={connected} />
+   573→                </div>
+   574→
+   575→                <div className="flex min-h-0 flex-col">
+   576→                  <ThreatFeed events={events} selectedId={selected?.id ?? null} onSelect={setSelected} />
+   577→                </div>
+   578→              </div>
+   579→
+   580→              <div className="grid gap-4 md:grid-cols-3">
+   581→                <RadarPanel events={events} stats={stats} />
+   582→                <OriginPanel stats={stats} />
+   583→                <FleetMini devices={devices} />
+   584→              </div>
+   585→
+   586→              <AuditTrail audit={audit} />
+   587→            </div>
+   588→          )}
+   589→
+   590→          {view === 'trilha' && <TrilhaView3D />}
+   591→          {view === 'osint' && <OsintView />}
+   592→          {view === 'livro' && <Book3DView />}
+   593→          {view === 'pergaminho' && <ScrollView />}
+   594→          {view === 'ctf' && <GhostCtf />}
+   595→          {view === 'stealth' && <StealthView />}
+   596→          {view === 'celular' && <PhoneDefense />}
+   597→          {view === 'frota' && <FleetView devices={devices} />}
+   598→          {view === 'lab' && <LabView onTriggered={() => (window.location.hash = 'comando')} />}
+   599→          {view === 'plano' && <PlanView highlightRef={planRef} />}
+   600→          {view === 'legado' && <LegacyView />}
+   601→        </div>
+   602→      </main>
+   603→
+   604→      <footer className="cap-glass-deep-line relative z-[1] mt-auto border-t border-[var(--cap-border)]">
+   605→        <span className="cap-header-accent" aria-hidden style={{ bottom: 'auto', top: '-2px' }} />
+   606→        <div className="mx-auto flex w-full max-w-[1560px] flex-wrap items-center gap-x-5 gap-y-3 px-3 py-3 sm:px-5">
+   607→          <div className="cap-skew-plate flex min-w-0 items-center gap-3 px-4 py-2">
+   608→            <CapyBadge size={48} />
+   609→            <div className="min-w-0">
+   610→              <span className="block font-heading text-base font-extrabold tracking-wide text-[var(--cap-bright)]">
+   611→                VIGIA {vigiaState.speaking ? '• TRANSMITINDO' : '• EM ESCUTA'}
+   612→              </span>
+   613→              <span className="block truncate text-[0.95rem] text-[var(--cap-text)]" aria-live="polite">
+   614→                {vigiaState.caption || 'Monitoramento ativo.'}
+   615→              </span>
+   616→            </div>
+   617→          </div>
+   618→
+   619→          <div className="cap-skew-plate ml-auto flex min-w-0 flex-wrap items-center gap-x-5 gap-y-1 px-6 py-2">
+   620→            <span className="cap-logo text-[1.6rem] leading-none">CAPYBER</span>
+   621→            <span className="text-[0.95rem] font-semibold text-[var(--cap-text)]">
+   622→              Proteção de endpoints · 100% defensivo · dados sintéticos
+   623→            </span>
+   624→            <PrivacyTrigger />
+   625→            <ProjectDownload />
+   626→          </div>
+   627→
+   628→          <div className="cap-stripes ml-auto hidden h-9 md:flex" aria-hidden>
+   629→            <i /><i /><i /><i /><i /><i />
+   630→          </div>
+   631→        </div>
+   632→      </footer>
+   633→
+   634→      <MascotChat open={chatOpen} onToggle={() => setChatOpen((o) => !o)} onGoPlan={goPlan} kbSize={KB_STATS.questionForms} hideLauncher={view === 'projeto'} />
+   635→
+   636→      {/* Tela Livre: aviso recorrente "não consegue ver bem? minimize o menu" */}
+   637→      <MenuHint view={view} menuMin={menuMin} onMinimize={() => setMenuMin(true)} />
+   638→
+   639→      {/* Tutorial RPG guiado (Clique aqui e verás…) + botão flutuante de ajuda */}
+   640→      <RpgTutorial />
+   641→      <TutorialFab />
+   642→
+   643→      {/* Kit PRO: paleta Ctrl+K, ajuda ?, notificações, voltar ao topo, boas-vindas */}
+   644→      <CommandPalette onToggleMenuMin={toggleMenuMin} />
+   645→      <ShortcutsHelp />
+   646→      <ScrollTopButton />
+   647→      <WelcomeToast name={user?.name ?? 'Operador'} guest={isGuest} />
+   648→
+   649→      {/* LGPD: consentimento de cookies + política de privacidade (footer) */}
+   650→      <CookieConsent />
+   651→    </div>
+   652→  )
+   653→}
+   654→

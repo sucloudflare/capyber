@@ -1,0 +1,815 @@
+     1→'use client'
+     2→
+     3→// CAPYBER — visão PROJETO: herói, globo, adversários, blindagem e postura do dispositivo.
+     4→
+     5→import { useEffect, useMemo, useRef, useState } from 'react'
+     6→import dynamic from 'next/dynamic'
+     7→import { Button } from '@/components/ui/button'
+     8→import {
+     9→  ArrowRight, Home, Crosshair, FlaskConical, Laptop, ShieldCheck,
+    10→  Target, Coins, AlertTriangle, Zap, Search, Cpu, ClipboardList, Globe2,
+    11→  Gamepad2, Check, Smartphone, Server, MonitorSmartphone, Settings, Shield, UserX, Radar,
+    12→  BookOpen, Ghost, ScrollText, VenetianMask, Trophy,
+    13→} from 'lucide-react'
+    14→import { GateSpiral, HoodFigure, MascotCapy, Flag } from '@/components/art'
+    15→import { EngVideoPanel } from '@/components/eng-video'
+    16→import { fmtBRL } from '@/components/dashboard'
+    17→import type { Device, Severity, Stats, ThreatEvent } from '@/lib/types'
+    18→
+    19→const Globe3D = dynamic(() => import('@/components/globe3d'), {
+    20→  ssr: false,
+    21→  loading: () => (
+    22→    <div className="flex h-[300px] w-full flex-col items-center justify-center gap-3 sm:h-[380px]">
+    23→      <GateSpiral size={56} spin title="Portal abrindo" />
+    24→    </div>
+    25→  ),
+    26→})
+    27→
+    28→export type View = 'projeto' | 'trilha' | 'comando' | 'osint' | 'frota' | 'lab' | 'plano' | 'livro' | 'ctf' | 'pergaminho' | 'stealth' | 'celular' | 'legado'
+    29→
+    30→export const SIDE_NAV: { id: View; label: string; icon: typeof Home }[] = [
+    31→  { id: 'projeto', label: 'Projeto', icon: Home },
+    32→  { id: 'trilha', label: 'Trilha', icon: Gamepad2 },
+    33→  { id: 'comando', label: 'Comando', icon: Crosshair },
+    34→  { id: 'osint', label: 'OSINT', icon: Radar },
+    35→  { id: 'livro', label: 'Livro', icon: BookOpen },
+    36→  { id: 'pergaminho', label: 'Pergaminho', icon: ScrollText },
+    37→  { id: 'ctf', label: 'CTF Fantasma', icon: Ghost },
+    38→  { id: 'stealth', label: 'Sala Stealth', icon: VenetianMask },
+    39→  { id: 'celular', label: 'Celular', icon: Smartphone },
+    40→  { id: 'frota', label: 'Frota', icon: Laptop },
+    41→  { id: 'lab', label: 'Laboratório', icon: FlaskConical },
+    42→  { id: 'plano', label: 'Plano 40', icon: ShieldCheck },
+    43→  { id: 'legado', label: 'Legado', icon: Trophy },
+    44→]
+    45→
+    46→const CAMADAS = [
+    47→  { icon: Laptop, label: 'Endpoint primeiro' },
+    48→  { icon: Search, label: 'Detecção correlacionada' },
+    49→  { icon: Zap, label: 'Resposta com playbook' },
+    50→  { icon: Cpu, label: 'Operador IA' },
+    51→  { icon: ClipboardList, label: 'Plano de 40 pontos' },
+    52→  { icon: Gamepad2, label: 'Experiência que engaja' },
+    53→]
+    54→
+    55→const PERIGO = [
+    56→  { n: 'US$ 1,5 bi', t: 'Bybit · 2025', seed: 0 },
+    57→  { n: 'US$ 625 mi', t: 'Ronin Bridge · 2022', seed: 1 },
+    58→  { n: 'R$ 100+ mi', t: 'Insiders · BC-Fraudes', seed: 2 },
+    59→]
+    60→
+    61→const BLINDAGEM = [
+    62→  'EDR/XDR comportamental',
+    63→  'Criptografia de disco',
+    64→  'Allowlist de apps',
+    65→  'USB bloqueado',
+    66→  'MDM/MAM',
+    67→  'MFA FIDO2',
+    68→]
+    69→
+    70→const ADVERSARIOS: { name: string; cc: string | null; ttp: string }[] = [
+    71→  { name: 'Lazarus Group', cc: 'KP', ttp: 'Drainers · supply chain' },
+    72→  { name: 'APT41', cc: 'CN', ttp: 'npm · credenciais' },
+    73→  { name: 'Sandworm', cc: 'RU', ttp: 'Ransomware · wipe' },
+    74→  { name: 'Hacktivistas', cc: null, ttp: 'DDoS · phishing em massa' },
+    75→  { name: 'Ameaça interna', cc: 'BR', ttp: 'Exfiltração · abuso de acesso' },
+    76→]
+    77→
+    78→const CONTROLE_LABEL: Record<string, string> = {
+    79→  EDR: 'EDR/XDR',
+    80→  DISK_CRYPT: 'Criptografia',
+    81→  ALLOWLIST: 'Allowlist',
+    82→  USB_BLOCK: 'USB off',
+    83→  MDM: 'MDM/MAM',
+    84→  MFA_HARD: 'MFA FIDO2',
+    85→  DLP: 'DLP',
+    86→}
+    87→
+    88→const TIPOS_FROTA: { id: Device['type']; label: string; icon: typeof Laptop }[] = [
+    89→  { id: 'NOTEBOOK', label: 'Notebook', icon: Laptop },
+    90→  { id: 'WORKSTATION', label: 'Workstation', icon: MonitorSmartphone },
+    91→  { id: 'MOBILE', label: 'Mobile', icon: Smartphone },
+    92→  { id: 'SERVER', label: 'Server', icon: Server },
+    93→]
+    94→
+    95→type AlertFilter = 'TODOS' | 'CRITICA' | 'ALTA' | 'MEDIA' | 'ATIVOS' | 'DETECTADOS' | 'MITIGANDO' | 'RESOLVIDOS'
+    96→
+    97→const SEV_LABEL: Record<Severity, string> = {
+    98→  CRITICA: 'CRÍTICA',
+    99→  ALTA: 'ALTA',
+   100→  MEDIA: 'MÉDIA',
+   101→  BAIXA: 'BAIXA',
+   102→}
+   103→
+   104→function SevPill({ s }: { s: Severity }) {
+   105→  return <span className={`cap-sev cap-sev-${s.toLowerCase()}`}>{SEV_LABEL[s]}</span>
+   106→}
+   107→
+   108→function SideNav({ view }: { view: View }) {
+   109→  return (
+   110→    <nav className="area-side cap-stagger flex min-h-0 flex-col justify-start gap-3.5 pt-1" aria-label="Navegação lateral">
+   111→      {SIDE_NAV.map((n) => (
+   112→        <a
+   113→          key={n.id}
+   114→          href={`#${n.id}`}
+   115→          data-state={view === n.id ? 'active' : 'inactive'}
+   116→          className="cap-side-item flex items-center gap-2.5 px-4 py-3 text-left"
+   117→          aria-current={view === n.id ? 'page' : undefined}
+   118→        >
+   119→          <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-[#dcebfd] text-[var(--cap-cyan)]">
+   120→            <n.icon className="h-5 w-5" aria-hidden />
+   121→          </span>
+   122→          <span className="font-heading text-base font-extrabold text-[var(--cap-bright)]">{n.label}</span>
+   123→        </a>
+   124→      ))}
+   125→    </nav>
+   126→  )
+   127→}
+   128→
+   129→function HeroPanel() {
+   130→  return (
+   131→    <section className="cap-panel cap-fade-in area-hero flex flex-col justify-center p-6 lg:p-7" aria-label="Apresentação do CAPYBER">
+   132→      <h1 className="font-heading text-2xl font-extrabold leading-snug text-[var(--cap-bright)] lg:text-[1.65rem]">
+   133→        O CAPYBER <span className="cap-gradient-text">protege seus endpoints.</span>
+   134→      </h1>
+   135→      <p className="font-heading mt-1 text-xl font-extrabold leading-snug text-[var(--cap-orange)] lg:text-[1.45rem]">
+   136→        Não blindamos apenas o perímetro; blindamos o dispositivo.
+   137→      </p>
+   138→      <p className="mt-4 max-w-xl text-base leading-relaxed text-[var(--cap-text)]">
+   139→        O CAPYBER protege os notebooks, exchanges e bancos contra APTs patrocinadas por estados
+   140→        (China, Coreia do Norte, Rússia), hacktivistas e ameaças internas — sem depender de sorte
+   141→        nem de perímetro de rede.
+   142→      </p>
+   143→      <div className="mt-5 flex flex-wrap items-center gap-2.5">
+   144→        <a href="#comando" className="cap-btn-primary inline-flex h-auto items-center px-3 py-2 text-[0.95rem]">
+   145→          <span className="mr-1.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-white/95">
+   146→            <Shield className="h-4 w-4 text-[var(--cap-orange-deep)]" aria-hidden />
+   147→          </span>
+   148→          <span className="text-left leading-tight">
+   149→            Abrir Centro
+   150→            <br />
+   151→            de Comando <ArrowRight className="ml-0.5 inline h-3.5 w-3.5" aria-hidden />
+   152→          </span>
+   153→        </a>
+   154→        <a
+   155→          href="#trilha"
+   156→          className="cap-btn-ghost inline-flex h-auto items-center px-3 py-2.5 text-[0.95rem]"
+   157→        >
+   158→          <Gamepad2 className="mr-1.5 h-4 w-4 text-[#1d5fae]" aria-hidden />
+   159→          Treinar contra eng. social
+   160→        </a>
+   161→      </div>
+   162→    </section>
+   163→  )
+   164→}
+   165→
+   166→function StatChip({ icon: Icon, color, value, label }: {
+   167→  icon: typeof Target
+   168→  color: string
+   169→  value: string
+   170→  label: string
+   171→}) {
+   172→  return (
+   173→    <div className="cap-chip flex items-center gap-2.5 px-3 py-2.5">
+   174→      <span className="flex h-8 w-8 shrink-0 items-center justify-center" style={{ color }}>
+   175→        <Icon className="h-7 w-7" aria-hidden />
+   176→      </span>
+   177→      <div className="min-w-0">
+   178→        <div className="font-heading cap-num whitespace-nowrap text-lg font-extrabold leading-tight text-[var(--cap-bright)]">{value}</div>
+   179→        <div className="text-[0.8rem] font-semibold leading-tight text-[var(--cap-text)]">{label}</div>
+   180→      </div>
+   181→    </div>
+   182→  )
+   183→}
+   184→
+   185→function StatChips({ stats }: { stats: Stats | null }) {
+   186→  return (
+   187→    <div className="area-chips cap-stagger grid grid-cols-2 gap-3">
+   188→      <StatChip icon={Target} color="#e11d2e" value={stats ? stats.blockedTotal.toLocaleString('pt-BR') : '—'} label="Ataques neutralizados" />
+   189→      <StatChip icon={Coins} color="#21a44a" value={stats ? fmtBRL(stats.protectedBRL) : '—'} label="Valor protegido" />
+   190→      <StatChip
+   191→        icon={AlertTriangle}
+   192→        color="#e11d2e"
+   193→        value={stats ? String(stats.activeThreats) : '—'}
+   194→        label="Ameaças ativas"
+   195→      />
+   196→      <StatChip icon={ShieldCheck} color="#21a44a" value={stats ? `${stats.devicesSecure}/${stats.devicesTotal}` : '—'} label="Frota segura" />
+   197→    </div>
+   198→  )
+   199→}
+   200→
+   201→function GlobePanel({ events, connected }: { events: ThreatEvent[]; connected: boolean }) {
+   202→  return (
+   203→    <div className="area-globe relative flex min-h-[320px] items-end justify-center lg:min-h-[430px]">
+   204→      <div className="globe-pedestal" aria-hidden />
+   205→      <div className="relative z-[1] h-[300px] w-full sm:h-[380px] lg:h-[420px]">
+   206→        <Globe3D events={events} fillParent />
+   207→      </div>
+   208→      {!connected && (
+   209→        <div className="cap-glass absolute inset-0 z-[2] flex flex-col items-center justify-center gap-3 rounded-xl">
+   210→          <GateSpiral size={44} spin title="Conectando ao motor" />
+   211→          <span className="cap-mono rounded-full border-2 border-[var(--cap-border)] bg-white/70 px-2.5 py-1 text-sm font-bold text-[var(--cap-dim)]">
+   212→            conectando ao motor…
+   213→          </span>
+   214→          {events.length > 0 && (
+   215→            <span className="cap-mono rounded-full border-2 border-[#d9770666] bg-[#d977060d] px-2.5 py-1 text-sm font-bold text-[#b45309]">
+   216→              exibindo último snapshot
+   217→            </span>
+   218→          )}
+   219→        </div>
+   220→      )}
+   221→    </div>
+   222→  )
+   223→}
+   224→
+   225→function RadarCard({ events, stats }: { events: ThreatEvent[]; stats: Stats | null }) {
+   226→  const active = useMemo(() => events.filter((e) => e.status !== 'NEUTRALIZADO').length, [events])
+   227→  return (
+   228→    <div className="cap-panel cap-fade-in p-4">
+   229→      <span className="cap-eyebrow">Varredura</span>
+   230→      <h3 className="font-heading mt-0.5 text-lg font-extrabold text-[var(--cap-bright)]">Radar de setores</h3>
+   231→      <p
+   232→        className="font-heading cap-num mt-1 text-4xl font-extrabold leading-none text-[var(--cap-orange)]"
+   233→        style={{ textShadow: '1.5px 1.5px 0 rgba(16,49,92,0.18)' }}
+   234→      >
+   235→        DEFCON {stats?.defcon ?? '—'}
+   236→      </p>
+   237→      <p className="font-heading mt-1.5 text-base font-extrabold leading-snug text-[var(--cap-bright)]">
+   238→        <span className="cap-num">{active}</span> sinal(is) na área –<br />
+   239→        <span className="text-[var(--cap-cyan)]">Varredura contínua</span>
+   240→      </p>
+   241→    </div>
+   242→  )
+   243→}
+   244→
+   245→function OriginsCard({ stats }: { stats: Stats | null }) {
+   246→  const rows = useMemo(() => {
+   247→    if (!stats?.byCountry) return []
+   248→    return Object.entries(stats.byCountry)
+   249→      .sort((a, b) => b[1] - a[1])
+   250→      .slice(0, 5)
+   251→  }, [stats])
+   252→  return (
+   253→    <div className="cap-panel p-4">
+   254→      <span className="cap-eyebrow">Origens</span>
+   255→      <h3 className="font-heading mt-0.5 text-lg font-extrabold text-[var(--cap-bright)]">Top origens</h3>
+   256→      <ul className="cap-stagger mt-2 space-y-[3px]">
+   257→        {rows.map(([cc, n]) => (
+   258→          <li key={cc} className="flex items-center gap-2 rounded-md px-1 py-[3px] odd:bg-[#f2f8ff]">
+   259→            <Flag cc={cc} />
+   260→            <span className="cap-mono text-base font-bold text-[var(--cap-bright)]">{cc}</span>
+   261→            <span className="cap-mono cap-num ml-auto text-base font-semibold text-[var(--cap-bright)]">{n.toLocaleString('pt-BR')}</span>
+   262→          </li>
+   263→        ))}
+   264→        {rows.length === 0 && (
+   265→          <li className="cap-fade-in flex flex-col items-center gap-1.5 py-8 text-center">
+   266→            <Globe2 className="h-8 w-8 text-[var(--cap-faint)]" aria-hidden />
+   267→            <p className="text-base font-bold text-[var(--cap-dim)]">Sem dados de origem ainda</p>
+   268→            <p className="text-sm text-[var(--cap-faint)]">O ranking aparece assim que o motor reportar detecções.</p>
+   269→          </li>
+   270→        )}
+   271→      </ul>
+   272→    </div>
+   273→  )
+   274→}
+   275→
+   276→function AdversariosCard() {
+   277→  return (
+   278→    <section className="cap-panel p-4" aria-label="Adversários que o CAPYBER enfrenta">
+   279→      <span className="cap-eyebrow">Adversários</span>
+   280→      <h3 className="font-heading mt-0.5 text-lg font-extrabold text-[var(--cap-bright)]">Adversários</h3>
+   281→      <ul className="cap-stagger mt-2 space-y-1.5">
+   282→        {ADVERSARIOS.map((a) => (
+   283→          <li key={a.name} className="flex items-center gap-2 rounded-md px-1 py-1 odd:bg-[#f2f8ff]">
+   284→            {a.cc ? (
+   285→              <Flag cc={a.cc} />
+   286→            ) : (
+   287→              <span className="flex h-[15px] w-[23px] items-center justify-center rounded-sm bg-[#10315c]">
+   288→                <UserX className="h-3 w-3 text-white" aria-hidden />
+   289→              </span>
+   290→            )}
+   291→            <span className="min-w-0 truncate text-[0.85rem] font-bold text-[var(--cap-bright)]">{a.name}</span>
+   292→            <span className="cap-mono ml-auto shrink-0 truncate text-right text-[0.72rem] text-[var(--cap-dim)]">{a.ttp}</span>
+   293→          </li>
+   294→        ))}
+   295→      </ul>
+   296→    </section>
+   297→  )
+   298→}
+   299→
+   300→function PerigoPanel() {
+   301→  return (
+   302→    <section id="o-perigo" className="cap-danger-panel cap-fade-in area-perigo flex flex-col gap-3 p-4 lg:flex-row lg:items-stretch">
+   303→      <div className="min-w-0 lg:w-[42%]">
+   304→        <div className="flex items-center gap-2">
+   305→          <AlertTriangle className="h-6 w-6 shrink-0 text-[#ffb020]" aria-hidden />
+   306→          <h2 className="font-heading text-xl font-extrabold text-[#ffb020]">O perigo</h2>
+   307→        </div>
+   308→        <h3 className="font-heading mt-1.5 text-lg font-extrabold leading-snug text-white">
+   309→          O ataque começa no notebook — não no mainframe
+   310→        </h3>
+   311→      </div>
+   312→      <div className="cap-stagger grid min-w-0 flex-1 grid-cols-3 gap-2">
+   313→        {PERIGO.map((c) => (
+   314→          <div key={c.t} className="cap-danger-card flex min-w-0 flex-col items-center p-2 text-center">
+   315→            <div className="flex h-[80px] items-end justify-center">
+   316→              <HoodFigure size={72} seed={c.seed} />
+   317→            </div>
+   318→            <p className="font-heading mt-1 whitespace-nowrap text-[0.9rem] font-extrabold leading-none text-white">{c.n}</p>
+   319→            <p className="mt-1 text-[0.78rem] font-bold leading-tight text-[#ffd3d9]">{c.t}</p>
+   320→          </div>
+   321→        ))}
+   322→      </div>
+   323→    </section>
+   324→  )
+   325→}
+   326→
+   327→function DefesaPanel() {
+   328→  return (
+   329→    <section id="como-previne" className="cap-panel cap-fade-in area-defesa p-5">
+   330→      <span className="cap-eyebrow">Defesa em camadas</span>
+   331→      <div className="mt-1 flex items-center gap-2.5">
+   332→        <span className="flex h-9 w-9 items-center justify-center rounded-full bg-[#10315c]">
+   333→          <ShieldCheck className="h-5 w-5 text-white" aria-hidden />
+   334→        </span>
+   335→        <h2 className="font-heading text-2xl font-extrabold text-[var(--cap-bright)]">A defesa</h2>
+   336→      </div>
+   337→      <h3 className="font-heading mt-1 text-lg font-extrabold text-[var(--cap-cyan)]">
+   338→        6 camadas em volta do dispositivo
+   339→      </h3>
+   340→      <div className="cap-stagger mt-3 grid grid-cols-3 gap-2.5 sm:grid-cols-6">
+   341→        {CAMADAS.map((c, i) => (
+   342→          <div
+   343→            key={c.label}
+   344→            className="cap-badge-shield cap-card-hover flex min-w-0 flex-col items-center px-1.5 pb-5 pt-2.5 text-center"
+   345→            style={{ hyphens: 'auto', overflowWrap: 'break-word' }}
+   346→          >
+   347→            <span className="flex h-7 w-7 items-center justify-center rounded-full bg-gradient-to-b from-[#3b8ade] to-[#1d5fae] text-base font-extrabold text-white shadow-[0_2px_6px_rgba(29,95,174,0.5)]">
+   348→              {i + 1}
+   349→            </span>
+   350→            <c.icon className="mt-2 h-6 w-6 shrink-0 text-[#2f7fd1]" aria-hidden />
+   351→            <span className="mb-3 mt-1.5 text-[0.8rem] font-bold leading-tight text-[var(--cap-bright)]">{c.label}</span>
+   352→          </div>
+   353→        ))}
+   354→      </div>
+   355→    </section>
+   356→  )
+   357→}
+   358→
+   359→// Faixa de descoberta do OSINT na home — liga o "Projeto" ao mapa de cadeia de dados 3D.
+   360→const OSINT_FLOW = ['domínio', 'subdomínios', 'IPs', 'ASN · geo', 'e-mails', 'dorks']
+   361→
+   362→// Task "hacker protege": como cada técnica ofensiva vira defesa AQUI no CAPYBER.
+   363→const HACKER_FLIP = [
+   364→  {
+   365→    attack: 'Reconhecimento: o invasor mapeia domínios, subdomínios e e-mails da sua empresa antes do golpe.',
+   366→    defense: 'Você usa a visão OSINT do CAPYBER para fazer o MESMO recon primeiro — e fechar o que estiver exposto antes que ele encontre.',
+   367→    view: 'osint' as View,
+   368→    cta: 'Abrir OSINT',
+   369→  },
+   370→  {
+   371→    attack: 'O adversário conhece o MITRE ATT&CK de cor e escolhe técnicas que seu antivírus não cobre.',
+   372→    defense: 'O CAPYBER detecta pelas TÉCNICAS (T1566, T1486, T1078…) e mostra em qual fase do ataque você está sendo atingido, com playbook de resposta.',
+   373→    view: 'comando' as View,
+   374→    cta: 'Ver detecções',
+   375→  },
+   376→  {
+   377→    attack: 'Antes de atacar de verdade, criminosos testam o payload em ambiente próprio para não deixar assinatura.',
+   378→    defense: 'No Laboratório você dispara as mesmas campanhas (ransomware, phishing, C2) contra a sua frota sintética — sem risco — e vê o EDR reagir.',
+   379→    view: 'lab' as View,
+   380→    cta: 'Entrar no Lab',
+   381→  },
+   382→  {
+   383→    attack: 'Engenharia social: o golpe funciona porque o time nunca caiu em um phishing treinado.',
+   384→    defense: 'A Trilha 3D gamifica o treinamento (com certificados) e o CTF do Fantasma ensina forense real: log, cripto, estego e e-mail — a mente do atacante a seu favor.',
+   385→    view: 'trilha' as View,
+   386→    cta: 'Jogar a Trilha',
+   387→  },
+   388→  {
+   389→    attack: 'O invasor permanece semanas dentro porque ninguém olhava os logs na madrugada.',
+   390→    defense: 'A VIGIA narra ameaças 24/7 em pt-BR, com horários configuráveis, e o Plano 40 transforma tudo em postura verificável — sem depender de sorte.',
+   391→    view: 'plano' as View,
+   392→    cta: 'Ver o Plano 40',
+   393→  },
+   394→]
+   395→
+   396→function HackerShieldPanel() {
+   397→  return (
+   398→    <section
+   399→      id="hacker-protege"
+   400→      className="cap-panel area-hacker p-5"
+   401→      aria-label="Como um hacker protege sua empresa com o CAPYBER"
+   402→    >
+   403→      <div className="flex flex-wrap items-center gap-2.5">
+   404→        <span className="flex h-9 w-9 items-center justify-center rounded-full bg-gradient-to-b from-[#8b5cf6] to-[#6d3fd4]">
+   405→          <UserX className="h-5 w-5 text-white" aria-hidden />
+   406→        </span>
+   407→        <h2 className="font-heading text-2xl font-extrabold text-[var(--cap-bright)]">
+   408→          Como um <span className="text-[var(--cap-violet)]">hacker</span> protege sua empresa aqui
+   409→        </h2>
+   410→      </div>
+   411→      <p className="mt-2 max-w-4xl text-base leading-relaxed text-[var(--cap-text)]">
+   412→        A mesma mente que ataca é a melhor aliada na defesa. Cada linha abaixo mostra{' '}
+   413→        <strong className="text-[var(--cap-bright)]">o que o invasor faz</strong> — e{' '}
+   414→        <strong className="text-[var(--cap-bright)]">como você faz igual, do lado de dentro, usando este sistema agora</strong>.
+   415→        Clique em uma ação para abrir a visão correspondente.
+   416→      </p>
+   417→      <ol className="cap-stagger mt-4 grid gap-3 lg:grid-cols-2">
+   418→        {HACKER_FLIP.map((f, i) => (
+   419→          <li
+   420→            key={i}
+   421→            className="rounded-xl border-2 border-[var(--cap-border)] bg-[var(--cap-panel-raised)] p-4 transition-colors hover:border-[var(--cap-violet)]/50"
+   422→          >
+   423→            <div className="flex items-start gap-2">
+   424→              <span className="cap-sev cap-sev-critica shrink-0 rounded px-1.5 py-0.5 text-sm font-extrabold text-white">ATAQUE</span>
+   425→              <p className="min-w-0 text-base leading-snug text-[var(--cap-text)]">{f.attack}</p>
+   426→            </div>
+   427→            <div className="mt-2 flex items-start gap-2">
+   428→              <span className="cap-sev cap-sev-baixa shrink-0 rounded px-1.5 py-0.5 text-sm font-extrabold text-white">DEFESA</span>
+   429→              <p className="min-w-0 text-base leading-snug text-[var(--cap-text)]">
+   430→                {f.defense}{' '}
+   431→                <a href={`#${f.view}`} className="font-extrabold text-[var(--cap-cyan)] underline decoration-dotted hover:text-[var(--cap-bright)]">
+   432→                  {f.cta} →
+   433→                </a>
+   434→              </p>
+   435→            </div>
+   436→          </li>
+   437→        ))}
+   438→      </ol>
+   439→    </section>
+   440→  )
+   441→}
+   442→
+   443→
+   444→function OsintPanel() {
+   445→  return (
+   446→    <section className="cap-panel cap-fade-in area-osint relative overflow-hidden p-5" aria-label="Mapa OSINT — cadeia de dados em 3D">
+   447→      <div
+   448→        className="pointer-events-none absolute -right-16 -top-20 h-60 w-60 rounded-full bg-[radial-gradient(circle,rgba(37,105,184,0.16),transparent_65%)]"
+   449→        aria-hidden
+   450→      />
+   451→      <div className="pointer-events-none absolute -bottom-24 left-1/3 h-52 w-52 rounded-full bg-[radial-gradient(circle,rgba(33,164,74,0.10),transparent_65%)]" aria-hidden />
+   452→      <div className="flex flex-col gap-4 lg:flex-row lg:items-center">
+   453→        <div className="min-w-0 flex-1">
+   454→          <div className="flex items-center gap-2.5">
+   455→            <span className="flex h-9 w-9 items-center justify-center rounded-lg bg-[#2569b8] text-white shadow-[0_2px_8px_rgba(37,105,184,0.5)]">
+   456→              <Radar className="h-5 w-5" aria-hidden />
+   457→            </span>
+   458→            <h2 className="font-heading text-2xl font-extrabold text-[var(--cap-bright)]">
+   459→              Mapa OSINT · cadeia de dados 3D
+   460→            </h2>
+   461→          </div>
+   462→          <p className="mt-1.5 max-w-[760px] text-base font-semibold leading-snug text-[var(--cap-text)]">
+   463→            Recon automático com <span className="font-extrabold text-[var(--cap-bright)]">fontes públicas reais</span> —
+   464→            cert-transparency (crt.sh), DNS, RDAP/WHOIS, Wayback Machine, GitHub e{' '}
+   465→            <em>Google Dorks</em> automatizados — encadeados num grafo 3D onde cada informação
+   466→            descoberta se liga à próxima, formando a cadeia do alvo.
+   467→          </p>
+   468→          <div className="cap-stagger mt-3 flex flex-wrap items-center gap-x-1.5 gap-y-2">
+   469→            {OSINT_FLOW.map((f, i) => (
+   470→              <span key={f} className="flex items-center gap-1.5">
+   471→                <span className="cap-mono rounded-md border-2 border-[#2569b8]/35 bg-[#2569b8]/10 px-2 py-0.5 text-[0.8rem] font-bold text-[#1d5fae]">
+   472→                  {f}
+   473→                </span>
+   474→                {i < OSINT_FLOW.length - 1 && (
+   475→                  <ArrowRight className="h-3.5 w-3.5 shrink-0 text-[var(--cap-dim)]" aria-hidden />
+   476→                )}
+   477→              </span>
+   478→            ))}
+   479→          </div>
+   480→        </div>
+   481→        <a
+   482→          href="#osint"
+   483→          className="cap-btn-primary inline-flex shrink-0 items-center gap-2 self-start px-5 py-3 text-base font-extrabold lg:self-center"
+   484→        >
+   485→          <Radar className="h-5 w-5" aria-hidden />
+   486→          Abrir mapa OSINT
+   487→          <ArrowRight className="h-4 w-4" aria-hidden />
+   488→        </a>
+   489→      </div>
+   490→    </section>
+   491→  )
+   492→}
+   493→
+   494→function BlindagemPanel() {
+   495→  const [fired, setFired] = useState(false)
+   496→  const [loading, setLoading] = useState(false)
+   497→  const [failed, setFailed] = useState(false)
+   498→  const firedTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
+   499→
+   500→  // limpa o timer pendente no unmount (setState em componente desmontado)
+   501→  useEffect(
+   502→    () => () => {
+   503→      if (firedTimerRef.current) clearTimeout(firedTimerRef.current)
+   504→    },
+   505→    []
+   506→  )
+   507→
+   508→  async function simulate() {
+   509→    if (loading) return
+   510→    setLoading(true)
+   511→    setFailed(false)
+   512→    try {
+   513→      const res = await fetch('/api/scenario/trigger?XTransformPort=3003', {
+   514→        method: 'POST',
+   515→        headers: { 'Content-Type': 'application/json' },
+   516→        body: JSON.stringify({}),
+   517→      })
+   518→      const data = (await res.json().catch(() => null)) as { ok?: boolean } | null
+   519→      // só anuncia sucesso com HTTP 2xx E ok do motor — nada de "DISPARADO" falso
+   520→      if (!res.ok || !data?.ok) {
+   521→        setFailed(true)
+   522→        return
+   523→      }
+   524→      setFired(true)
+   525→      if (firedTimerRef.current) clearTimeout(firedTimerRef.current)
+   526→      firedTimerRef.current = setTimeout(() => setFired(false), 7000)
+   527→    } catch {
+   528→      setFailed(true)
+   529→    } finally {
+   530→      setLoading(false)
+   531→    }
+   532→  }
+   533→
+   534→  return (
+   535→    <section className="cap-panel cap-fade-in area-payload flex flex-col p-4">
+   536→      <div className="flex items-center gap-2.5">
+   537→        <span className="flex h-9 w-9 items-center justify-center rounded-lg bg-[#2f7fd1] text-white shadow-[0_2px_8px_rgba(47,127,209,0.5)]">
+   538→          <Shield className="h-5 w-5" aria-hidden />
+   539→        </span>
+   540→        <h2 className="font-heading text-lg font-extrabold text-[var(--cap-bright)]">
+   541→          Blindagem do dispositivo — agente CAPY
+   542→        </h2>
+   543→      </div>
+   544→      <ul className="cap-stagger mt-3 grid flex-1 grid-cols-2 gap-x-3 gap-y-[5px] self-center">
+   545→        {BLINDAGEM.map((c) => (
+   546→          <li key={c} className="flex items-center gap-2 text-base font-semibold text-[var(--cap-bright)]">
+   547→            <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-[#21a44a]">
+   548→              <Check className="h-3.5 w-3.5 text-white" aria-hidden />
+   549→            </span>
+   550→            {c}
+   551→          </li>
+   552→        ))}
+   553→      </ul>
+   554→      <Button
+   555→        onClick={simulate}
+   556→        disabled={loading}
+   557→        className="cap-btn-steel mt-3 h-11 w-full max-w-[280px] self-start text-base disabled:opacity-60"
+   558→      >
+   559→        <Zap className="mr-2 h-5 w-5 text-[#1d5fae]" aria-hidden />
+   560→        {loading ? 'DISPARANDO...' : 'SIMULAR ATAQUE AO ENDPOINT'}
+   561→      </Button>
+   562→
+   563→      {fired && (
+   564→        <div className="cap-fade-in mt-3 rounded-xl border-2 border-[#d9770666] bg-[#d977060d] p-2.5">
+   565→          <span className="cap-mono text-base font-extrabold text-[#b45309]">CENÁRIO DISPARADO</span>
+   566→          <span className="ml-2 text-[0.9rem] text-[var(--cap-dim)]">
+   567→            acompanhe no Centro de Comando
+   568→          </span>
+   569→        </div>
+   570→      )}
+   571→
+   572→      {failed && (
+   573→        <div role="alert" className="cap-fade-in mt-3 rounded-xl border-2 border-[#c0182b66] bg-[#c0182b0d] p-2.5">
+   574→          <span className="cap-mono text-base font-extrabold text-[#c0182b]">MOTOR INDISPONÍVEL</span>
+   575→          <span className="ml-2 text-[0.9rem] text-[var(--cap-dim)]">
+   576→            não foi possível disparar o cenário — tente novamente
+   577→          </span>
+   578→        </div>
+   579→      )}
+   580→    </section>
+   581→  )
+   582→}
+   583→
+   584→function PosturaPanel({ devices }: { devices: Device[] }) {
+   585→  const rows = useMemo(() => {
+   586→    if (!devices.length) return []
+   587→    const keys = ['EDR', 'DISK_CRYPT', 'ALLOWLIST', 'USB_BLOCK', 'MDM', 'MFA_HARD', 'DLP']
+   588→    return keys.map((k) => {
+   589→      const n = devices.filter((d) => d.controls.some((c) => c.name === k && c.active)).length
+   590→      return { key: k, label: CONTROLE_LABEL[k] ?? k, pct: Math.round((n / devices.length) * 100) }
+   591→    })
+   592→  }, [devices])
+   593→
+   594→  return (
+   595→    <section className="cap-panel cap-fade-in flex flex-col p-4" aria-label="Cobertura de controles da frota">
+   596→      <span className="cap-eyebrow">Postura</span>
+   597→      <div className="mt-1 flex items-center gap-2.5">
+   598→        <span className="flex h-9 w-9 items-center justify-center rounded-lg bg-[#21a44a] text-white shadow-[0_2px_8px_rgba(33,164,74,0.5)]">
+   599→          <ShieldCheck className="h-5 w-5" aria-hidden />
+   600→        </span>
+   601→        <h2 className="font-heading text-lg font-extrabold text-[var(--cap-bright)]">Postura de blindagem</h2>
+   602→      </div>
+   603→      <ul className="cap-stagger mt-3 flex-1 space-y-2">
+   604→        {rows.map((r) => (
+   605→          <li key={r.key} className="flex items-center gap-2 text-base">
+   606→            <span className="w-24 shrink-0 truncate text-[0.8rem] font-bold text-[var(--cap-bright)]">{r.label}</span>
+   607→            <div className="cap-xpbar h-2 flex-1">
+   608→              <i
+   609→                style={{
+   610→                  width: `${r.pct}%`,
+   611→                  background: r.pct >= 90 ? '#21a44a' : r.pct >= 60 ? '#f5920b' : '#c0182b',
+   612→                }}
+   613→              />
+   614→            </div>
+   615→            <span className="cap-mono cap-num w-10 shrink-0 text-right text-[0.8rem] font-bold text-[var(--cap-bright)]">{r.pct}%</span>
+   616→          </li>
+   617→        ))}
+   618→        {rows.length === 0 && (
+   619→          <li className="cap-fade-in flex flex-col items-center gap-1.5 py-6 text-center">
+   620→            <Laptop className="h-7 w-7 text-[var(--cap-faint)]" aria-hidden />
+   621→            <p className="text-base font-bold text-[var(--cap-dim)]">Aguardando a frota conectar…</p>
+   622→            <p className="text-sm text-[var(--cap-faint)]">A cobertura de controles aparece quando os agentes reportarem.</p>
+   623→          </li>
+   624→        )}
+   625→      </ul>
+   626→    </section>
+   627→  )
+   628→}
+   629→
+   630→const TABS: { id: AlertFilter; label: string }[] = [
+   631→  { id: 'TODOS', label: 'Todos' },
+   632→  { id: 'CRITICA', label: 'Crítica' },
+   633→  { id: 'ALTA', label: 'Alta' },
+   634→  { id: 'MEDIA', label: 'Média' },
+   635→  { id: 'ATIVOS', label: 'Ativos' },
+   636→  { id: 'DETECTADOS', label: 'Detectados' },
+   637→  { id: 'MITIGANDO', label: 'Mitigando' },
+   638→  { id: 'RESOLVIDOS', label: 'Resolvidos' },
+   639→]
+   640→
+   641→function AlertsPanel({ events, onEnter }: { events: ThreatEvent[]; onEnter: (v: View) => void }) {
+   642→  const [filter, setFilter] = useState<AlertFilter>('TODOS')
+   643→  const [now, setNow] = useState(() => Date.now())
+   644→
+   645→  useEffect(() => {
+   646→    const id = setInterval(() => setNow(Date.now()), 1000)
+   647→    return () => clearInterval(id)
+   648→  }, [])
+   649→
+   650→  const filtered = useMemo(
+   651→    () =>
+   652→      events.filter((e) => {
+   653→        switch (filter) {
+   654→          case 'TODOS': return true
+   655→          case 'ATIVOS': return e.status !== 'NEUTRALIZADO'
+   656→          case 'DETECTADOS': return e.status === 'DETECTADO'
+   657→          case 'MITIGANDO': return e.status === 'MITIGANDO'
+   658→          case 'RESOLVIDOS': return e.status === 'NEUTRALIZADO'
+   659→          default: return e.severity === filter
+   660→        }
+   661→      }),
+   662→    [events, filter]
+   663→  )
+   664→
+   665→  return (
+   666→    <section className="cap-panel cap-fade-in area-alertas flex flex-col p-4">
+   667→      <div className="flex flex-wrap items-center gap-2">
+   668→        <span className="flex h-8 w-8 items-center justify-center rounded-full bg-[#c0182b] text-white shadow-[0_2px_8px_rgba(192,24,43,0.5)]">
+   669→          <Settings className="h-5 w-5" aria-hidden />
+   670→        </span>
+   671→        <div className="min-w-0">
+   672→          <span className="cap-eyebrow">Ameaças</span>
+   673→          <h2 className="font-heading text-xl font-extrabold leading-tight text-[var(--cap-bright)]">Alertas em tempo real</h2>
+   674→        </div>
+   675→        <a
+   676→          href="#comando"
+   677→          className="cap-link-arrow ml-auto text-base font-bold text-[var(--cap-cyan)]"
+   678→        >
+   679→          Ver todos <ArrowRight className="h-4 w-4" aria-hidden />
+   680→        </a>
+   681→      </div>
+   682→
+   683→      <div className="mt-2 flex flex-nowrap items-center gap-x-2 overflow-x-auto" role="tablist" aria-label="Filtros de alertas">
+   684→        {TABS.map((t) => (
+   685→          <button
+   686→            key={t.id}
+   687→            role="tab"
+   688→            aria-selected={filter === t.id}
+   689→            onClick={() => setFilter(t.id)}
+   690→            className={`shrink-0 whitespace-nowrap rounded-full px-2.5 py-0.5 text-[0.8rem] font-bold transition-colors ${
+   691→              filter === t.id
+   692→                ? 'bg-[var(--cap-yellow)] text-[#10315c] shadow-[0_2px_8px_rgba(255,176,32,0.5)]'
+   693→                : 'text-[var(--cap-bright)] hover:bg-[#eaf3fd]'
+   694→            }`}
+   695→          >
+   696→            {t.label}
+   697→          </button>
+   698→        ))}
+   699→      </div>
+   700→
+   701→      <div className="mt-1.5 min-h-0 flex-1">
+   702→        <ul className="cap-scroll-slim cap-stagger min-h-0 space-y-0.5 overflow-y-auto pr-1">
+   703→          {filtered.length === 0 && (
+   704→            <li className="cap-fade-in flex flex-col items-center gap-1.5 py-8 text-center">
+   705→              <Shield className="h-8 w-8 text-[var(--cap-faint)]" aria-hidden />
+   706→              <p className="text-base font-bold text-[var(--cap-dim)]">Nenhum alerta para este filtro</p>
+   707→              <p className="text-sm text-[var(--cap-faint)]">Tudo tranquilo por aqui — ajuste os filtros para revisar outros eventos.</p>
+   708→            </li>
+   709→          )}
+   710→          {filtered.slice(0, 8).map((ev) => (
+   711→            <li key={ev.id} className="border-b border-[#eaf2fc] last:border-0">
+   712→              <button
+   713→                onClick={() => onEnter('comando')}
+   714→                title="Abrir no Centro de Comando"
+   715→                className="grid w-full grid-cols-[76px_minmax(0,1fr)_48px] items-center gap-x-2 rounded-lg px-1 py-[7px] text-left transition-colors hover:bg-[#f2f8ff] hover:shadow-[inset_3px_0_0_0_var(--cap-orange)] sm:grid-cols-[84px_minmax(0,1fr)_168px_56px]"
+   716→              >
+   717→                <SevPill s={ev.severity} />
+   718→                <span className="truncate text-[0.85rem] font-bold text-[var(--cap-bright)]">{ev.title}</span>
+   719→                <span className="hidden truncate text-[0.8rem] text-[var(--cap-dim)] sm:block">
+   720→                  {ev.origin.country} • {ev.origin.city}
+   721→                </span>
+   722→                <span className="cap-mono cap-num text-right text-[0.8rem] font-semibold text-[var(--cap-dim)]">
+   723→                  T+{Math.max(0, Math.round((now - ev.ts) / 1000))}s
+   724→                </span>
+   725→              </button>
+   726→            </li>
+   727→          ))}
+   728→        </ul>
+   729→      </div>
+   730→    </section>
+   731→  )
+   732→}
+   733→
+   734→function FrotaPanel({ devices }: { devices: Device[] }) {
+   735→  return (
+   736→    <section className="cap-panel cap-fade-in area-frota flex flex-col p-4">
+   737→      <div className="min-w-0">
+   738→        <span className="cap-eyebrow">Frota</span>
+   739→        <h2 className="whitespace-nowrap font-heading text-[0.95rem] font-extrabold leading-tight text-[var(--cap-bright)]">Frota de endpoints</h2>
+   740→      </div>
+   741→      <a href="#frota" className="cap-stagger mt-2 grid flex-1 grid-cols-4 gap-1 text-center" aria-label="Abrir visão da frota">
+   742→        {TIPOS_FROTA.map((t) => {
+   743→          const n = devices.filter((d) => d.type === t.id).length
+   744→          return (
+   745→            <div key={t.id} className="flex min-w-0 flex-col items-center gap-0.5 rounded-xl p-1 transition-colors hover:bg-[#f2f8ff]">
+   746→              <t.icon className="h-7 w-7 text-[#2f7fd1]" aria-hidden />
+   747→              <span className="whitespace-nowrap text-[0.75rem] font-semibold leading-tight text-[var(--cap-text)]">{t.label}</span>
+   748→              <span className="font-heading cap-num text-2xl font-extrabold leading-none text-[var(--cap-bright)]">
+   749→                {devices.length ? n : '—'}
+   750→              </span>
+   751→            </div>
+   752→          )
+   753→        })}
+   754→      </a>
+   755→      <span className="mt-2 inline-flex items-center justify-center gap-1.5 self-stretch whitespace-nowrap rounded-full bg-gradient-to-b from-[#2fb45f] to-[#1f9648] px-2 py-2 text-[0.85rem] font-extrabold text-white shadow-[0_4px_12px_rgba(33,164,74,0.45)]">
+   756→        <Shield className="h-4.5 w-4.5 shrink-0" aria-hidden />
+   757→        {devices.length ? `${devices.length} monitorados` : 'aguardando frota…'}
+   758→      </span>
+   759→    </section>
+   760→  )
+   761→}
+   762→
+   763→export function Overview({
+   764→  view,
+   765→  onEnter,
+   766→  onOpenChat,
+   767→  stats,
+   768→  events,
+   769→  devices,
+   770→  connected,
+   771→}: {
+   772→  view: View
+   773→  onEnter: (v: View) => void
+   774→  onOpenChat: () => void
+   775→  stats: Stats | null
+   776→  events: ThreatEvent[]
+   777→  devices: Device[]
+   778→  connected: boolean
+   779→}) {
+   780→  return (
+   781→    <div className="dash-grid">
+   782→      <EngVideoPanel />
+   783→      <HeroPanel />
+   784→      <SideNav view={view} />
+   785→      <StatChips stats={stats} />
+   786→      <GlobePanel events={events} connected={connected} />
+   787→
+   788→      <div className="area-rail cap-stagger flex min-h-0 flex-col gap-3.5">
+   789→        <RadarCard events={events} stats={stats} />
+   790→        <OriginsCard stats={stats} />
+   791→        <AdversariosCard />
+   792→        <button
+   793→          onClick={onOpenChat}
+   794→          className="group mx-auto mt-auto flex flex-col items-center pt-1"
+   795→          aria-label="Falar com o Capy Fantasma, assistente do SOC"
+   796→        >
+   797→          <MascotCapy size={168} className="cap-float drop-shadow-[0_14px_22px_rgba(47,127,209,0.35)]" />
+   798→          <span className="mt-1 rounded-full bg-white/85 px-3 py-0.5 text-[0.9rem] font-bold text-[var(--cap-cyan)] opacity-0 transition-opacity group-hover:opacity-100">
+   799→            Fale com o Capy Fantasma
+   800→          </span>
+   801→        </button>
+   802→      </div>
+   803→
+   804→      <PerigoPanel />
+   805→      <DefesaPanel />
+   806→      <HackerShieldPanel />
+   807→      <OsintPanel />
+   808→      <BlindagemPanel />
+   809→      <PosturaPanel devices={devices} />
+   810→      <AlertsPanel events={events} onEnter={onEnter} />
+   811→      <FrotaPanel devices={devices} />
+   812→    </div>
+   813→  )
+   814→}
+   815→

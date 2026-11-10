@@ -26,7 +26,7 @@ export function VigiaToggle() {
         title={state.supported ? `Voz: ${state.voiceName || 'padrão pt-BR'}` : 'Voz não suportada neste navegador'}
       >
         {state.enabled ? <CheckCircle2 className="h-4 w-4" aria-hidden /> : <VolumeX className="h-4 w-4" aria-hidden />}
-        VIGIA {state.enabled ? 'ON' : 'OFF'}
+        <span className="hidden sm:inline">VIGIA {state.enabled ? 'ON' : 'OFF'}</span>
       </button>
       <VigiaStudioButton />
     </>

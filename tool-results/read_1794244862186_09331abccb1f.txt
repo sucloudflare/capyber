@@ -1,0 +1,1944 @@
+     1→@import "tailwindcss";
+     2→@import "tw-animate-css";
+     3→
+     4→@custom-variant dark (&:is(.dark *));
+     5→
+     6→/* ═══════════ Fontes de marca (offline-safe) ═══════════
+     7→   next/font/google exige rede; em sandbox usamos stacks de sistema com a
+     8→   mesma cara (display técnico, sans humanista, mono, pixel). */
+     9→:root {
+    10→  --font-display-digi: 'Exo 2', 'Segoe UI', 'Trebuchet MS', system-ui, sans-serif;
+    11→  --font-heading-digi: 'Exo 2', 'Segoe UI', 'Trebuchet MS', system-ui, sans-serif;
+    12→  --font-sans-prod: 'Nunito', ui-rounded, 'Segoe UI', system-ui, -apple-system, sans-serif;
+    13→  --font-mono-prod: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    14→  --font-pixel: 'Press Start 2P', 'JetBrains Mono', ui-monospace, monospace;
+    15→}
+    16→
+    17→@theme inline {
+    18→  --color-background: var(--background);
+    19→  --color-foreground: var(--foreground);
+    20→  --font-sans: var(--font-sans-prod);
+    21→  --font-mono: var(--font-mono-prod);
+    22→  --font-display: var(--font-display-digi);
+    23→  --color-sidebar-ring: var(--sidebar-ring);
+    24→  --color-sidebar-border: var(--sidebar-border);
+    25→  --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
+    26→  --color-sidebar-accent: var(--sidebar-accent);
+    27→  --color-sidebar-primary-foreground: var(--sidebar-primary-foreground);
+    28→  --color-sidebar-primary: var(--sidebar-primary);
+    29→  --color-sidebar-foreground: var(--sidebar-foreground);
+    30→  --color-sidebar: var(--sidebar);
+    31→  --color-chart-5: var(--chart-5);
+    32→  --color-chart-4: var(--chart-4);
+    33→  --color-chart-3: var(--chart-3);
+    34→  --color-chart-2: var(--chart-2);
+    35→  --color-chart-1: var(--chart-1);
+    36→  --color-ring: var(--ring);
+    37→  --color-input: var(--input);
+    38→  --color-border: var(--border);
+    39→  --color-destructive: var(--destructive);
+    40→  --color-accent-foreground: var(--accent-foreground);
+    41→  --color-accent: var(--accent);
+    42→  --color-muted-foreground: var(--muted-foreground);
+    43→  --color-muted: var(--muted);
+    44→  --color-secondary-foreground: var(--secondary-foreground);
+    45→  --color-secondary: var(--secondary);
+    46→  --color-primary-foreground: var(--primary-foreground);
+    47→  --color-primary: var(--primary);
+    48→  --color-popover-foreground: var(--popover-foreground);
+    49→  --color-popover: var(--popover);
+    50→  --color-card-foreground: var(--card-foreground);
+    51→  --color-card: var(--card);
+    52→  --radius-sm: calc(var(--radius) - 4px);
+    53→  --radius-md: calc(var(--radius) - 2px);
+    54→  --radius-lg: var(--radius);
+    55→  --radius-xl: calc(var(--radius) + 4px);
+    56→
+    57→  /* piso tipográfico global: 17px */
+    58→  --text-xs: 1.0625rem;
+    59→  --text-xs--line-height: 1.45;
+    60→  --text-sm: 1.0625rem;
+    61→  --text-sm--line-height: 1.5;
+    62→  --text-base: 1.0625rem;
+    63→  --text-base--line-height: 1.55;
+    64→  --text-lg: 1.1875rem;
+    65→  --text-lg--line-height: 1.5;
+    66→  --text-xl: 1.3125rem;
+    67→  --text-xl--line-height: 1.45;
+    68→  --text-2xl: 1.5rem;
+    69→  --text-2xl--line-height: 1.35;
+    70→  --text-3xl: 1.8125rem;
+    71→  --text-3xl--line-height: 1.25;
+    72→  --text-4xl: 2.1875rem;
+    73→  --text-4xl--line-height: 1.18;
+    74→  --text-5xl: 2.6875rem;
+    75→  --text-5xl--line-height: 1.1;
+    76→  --text-6xl: 3.3125rem;
+    77→  --text-6xl--line-height: 1.05;
+    78→}
+    79→
+    80→:root {
+    81→  --radius: 0.6rem;
+    82→  --background: oklch(0.975 0.012 240);
+    83→  --foreground: oklch(0.28 0.05 255);
+    84→  --card: oklch(0.99 0.005 240);
+    85→  --card-foreground: oklch(0.28 0.05 255);
+    86→  --popover: oklch(0.99 0.005 240);
+    87→  --popover-foreground: oklch(0.28 0.05 255);
+    88→  --primary: oklch(0.75 0.155 65);
+    89→  --primary-foreground: oklch(0.99 0.005 240);
+    90→  --secondary: oklch(0.93 0.02 240);
+    91→  --secondary-foreground: oklch(0.3 0.05 255);
+    92→  --muted: oklch(0.94 0.015 240);
+    93→  --muted-foreground: oklch(0.5 0.05 250);
+    94→  --accent: oklch(0.92 0.03 235);
+    95→  --accent-foreground: oklch(0.28 0.05 255);
+    96→  --destructive: oklch(0.58 0.22 27);
+    97→  --border: oklch(0.35 0.06 255 / 24%);
+    98→  --input: oklch(0.35 0.06 255 / 28%);
+    99→  --ring: oklch(0.7 0.14 65 / 60%);
+   100→  --chart-1: oklch(0.62 0.16 150);
+   101→  --chart-2: oklch(0.72 0.15 70);
+   102→  --chart-3: oklch(0.58 0.21 27);
+   103→  --chart-4: oklch(0.6 0.13 245);
+   104→  --chart-5: oklch(0.72 0.15 60);
+   105→  --sidebar: oklch(0.97 0.014 240);
+   106→  --sidebar-foreground: oklch(0.28 0.05 255);
+   107→  --sidebar-primary: oklch(0.62 0.16 150);
+   108→  --sidebar-primary-foreground: oklch(0.99 0.005 240);
+   109→  --sidebar-accent: oklch(0.92 0.03 235);
+   110→  --sidebar-accent-foreground: oklch(0.28 0.05 255);
+   111→  --sidebar-border: oklch(0.35 0.06 255 / 24%);
+   112→  --sidebar-ring: oklch(0.7 0.14 65 / 60%);
+   113→
+   114→  /* paleta HUD CAPYBER */
+   115→  --cap-bg: #eef5fe;
+   116→  --cap-bg-solid: #eef5fe;
+   117→  --cap-panel: #ffffff;
+   118→  --cap-panel-raised: #f2f7ff;
+   119→  --cap-ink: #10315c;
+   120→  --cap-border: #b9d4f0;
+   121→  --cap-border-strong: #8fb8e4;
+   122→  --cap-glow: #21a44a;
+   123→  --cap-orange: #f5920b;
+   124→  --cap-orange-deep: #e07f0a;
+   125→  --cap-cyan: #2569b8;
+   126→  --cap-cyan-soft: #7cb6ec;
+   127→  --cap-accent: #f5920b;
+   128→  --cap-bright: #123a6b;
+   129→  --cap-text: #274b73;
+   130→  --cap-dim: #54708f;
+   131→  --cap-faint: #7e96b3;
+   132→  --cap-warn: #b45309;
+   133→  --cap-danger: #c0182b;
+   134→  --cap-violet: #8b5cf6;
+   135→  --cap-yellow: #ffb020;
+   136→}
+   137→
+   138→@layer base {
+   139→  * {
+   140→    @apply border-border outline-ring/50;
+   141→  }
+   142→  html {
+   143→    font-size: 17px;
+   144→    color-scheme: light;
+   145→    scroll-behavior: smooth;
+   146→  }
+   147→  body {
+   148→    @apply bg-background text-foreground;
+   149→    font-family: var(--font-sans-prod), -apple-system, "Segoe UI", sans-serif;
+   150→    letter-spacing: 0.005em;
+   151→    min-height: 100vh;
+   152→  }
+   153→  ::selection {
+   154→    background: rgba(245, 146, 11, 0.35);
+   155→    color: var(--cap-ink);
+   156→  }
+   157→  h1, h2, h3, h4 {
+   158→    color: var(--cap-bright);
+   159→    text-wrap: balance;
+   160→    font-family: var(--font-heading-digi), var(--font-sans-prod), sans-serif;
+   161→  }
+   162→  p {
+   163→    text-wrap: pretty;
+   164→  }
+   165→  :focus-visible {
+   166→    outline: 2px solid rgba(245, 146, 11, 0.85);
+   167→    outline-offset: 2px;
+   168→    border-radius: 6px;
+   169→  }
+   170→}
+   171→
+   172→.cap-bg-grid {
+   173→  background:
+   174→    radial-gradient(1100px 520px at 50% -12%, rgba(47, 127, 209, 0.1), transparent 62%),
+   175→    radial-gradient(900px 480px at 88% 110%, rgba(245, 146, 11, 0.08), transparent 60%),
+   176→    radial-gradient(rgba(47, 127, 209, 0.1) 1.2px, transparent 1.2px),
+   177→    linear-gradient(180deg, #f8fbff 0%, #eef5fe 55%, #e4effc 100%);
+   178→  background-size: 100% 100%, 100% 100%, 26px 26px, 100% 100%;
+   179→}
+   180→.cap-bg-grid::before {
+   181→  content: '';
+   182→  position: fixed;
+   183→  top: -60px;
+   184→  left: -60px;
+   185→  width: 380px;
+   186→  height: 380px;
+   187→  pointer-events: none;
+   188→  z-index: 0;
+   189→  background: repeating-linear-gradient(
+   190→    45deg,
+   191→    rgba(47, 127, 209, 0.18) 0 16px,
+   192→    rgba(47, 127, 209, 0.05) 16px 32px,
+   193→    transparent 32px 54px
+   194→  );
+   195→  -webkit-mask-image: radial-gradient(circle at 0 0, #000 0 46%, transparent 74%);
+   196→  mask-image: radial-gradient(circle at 0 0, #000 0 46%, transparent 74%);
+   197→}
+   198→.cap-bg-grid::after {
+   199→  content: '';
+   200→  position: fixed;
+   201→  bottom: -60px;
+   202→  right: -60px;
+   203→  width: 380px;
+   204→  height: 380px;
+   205→  pointer-events: none;
+   206→  z-index: 0;
+   207→  background: repeating-linear-gradient(
+   208→    45deg,
+   209→    rgba(245, 146, 11, 0.2) 0 16px,
+   210→    rgba(16, 49, 92, 0.08) 16px 32px,
+   211→    transparent 32px 54px
+   212→  );
+   213→  -webkit-mask-image: radial-gradient(circle at 100% 100%, #000 0 46%, transparent 74%);
+   214→  mask-image: radial-gradient(circle at 100% 100%, #000 0 46%, transparent 74%);
+   215→}
+   216→
+   217→.cap-panel {
+   218→  border: 2px solid var(--cap-border);
+   219→  border-radius: 10px;
+   220→  background:
+   221→    linear-gradient(180deg, rgba(47, 127, 209, 0.05), rgba(47, 127, 209, 0) 30%),
+   222→    var(--cap-panel);
+   223→  box-shadow:
+   224→    0 0 0 1px rgba(255, 255, 255, 0.85) inset,
+   225→    0 0 18px rgba(124, 182, 236, 0.35),
+   226→    0 14px 28px -22px rgba(16, 49, 92, 0.5);
+   227→}
+   228→@layer components {
+   229→  :where(.cap-panel) {
+   230→    position: relative;
+   231→  }
+   232→}
+   233→.cap-panel::before {
+   234→  content: '';
+   235→  position: absolute;
+   236→  top: -2px;
+   237→  right: -2px;
+   238→  width: 18px;
+   239→  height: 18px;
+   240→  background: var(--cap-bg-solid);
+   241→  clip-path: polygon(0 0, 100% 0, 100% 100%);
+   242→}
+   243→.cap-panel::after {
+   244→  content: '';
+   245→  position: absolute;
+   246→  top: -2px;
+   247→  right: -2px;
+   248→  width: 18px;
+   249→  height: 18px;
+   250→  background: linear-gradient(135deg, transparent calc(50% - 1.4px), var(--cap-border-strong) 50%, transparent calc(50% + 1.4px));
+   251→  clip-path: polygon(0 0, 100% 0, 100% 100%);
+   252→  pointer-events: none;
+   253→}
+   254→
+   255→.cap-panel-raised {
+   256→  background:
+   257→    linear-gradient(180deg, rgba(47, 127, 209, 0.06), rgba(47, 127, 209, 0) 36%),
+   258→    var(--cap-panel-raised);
+   259→}
+   260→
+   261→.cap-danger-panel {
+   262→  position: relative;
+   263→  border: 2px solid #4a0a12;
+   264→  border-radius: 10px;
+   265→  background: linear-gradient(180deg, #8f1622 0%, #6d0f1a 100%);
+   266→  color: #ffe9ec;
+   267→  box-shadow: 0 0 18px rgba(143, 22, 34, 0.35), 0 18px 34px -24px rgba(74, 10, 18, 0.9);
+   268→}
+   269→.cap-danger-card {
+   270→  background: linear-gradient(180deg, #7c1220 0%, #5e0c17 100%);
+   271→  border: 2px solid rgba(255, 93, 120, 0.4);
+   272→  border-radius: 10px;
+   273→  box-shadow: 0 0 14px rgba(255, 60, 80, 0.18) inset;
+   274→}
+   275→
+   276→.cap-chip {
+   277→  position: relative;
+   278→  background: #ffffff;
+   279→  clip-path: polygon(14px 0, 100% 0, calc(100% - 14px) 100%, 0 100%);
+   280→  filter:
+   281→    drop-shadow(2px 0 0 var(--cap-border-strong)) drop-shadow(-2px 0 0 var(--cap-border-strong))
+   282→    drop-shadow(0 2px 0 var(--cap-border-strong)) drop-shadow(0 -2px 0 var(--cap-border-strong))
+   283→    drop-shadow(0 6px 14px rgba(47, 127, 209, 0.28));
+   284→}
+   285→
+   286→.cap-side-item {
+   287→  position: relative;
+   288→  background: linear-gradient(180deg, #ffffff 0%, #f2f8ff 100%);
+   289→  clip-path: polygon(0 0, 100% 0, calc(100% - 16px) 100%, 0 100%);
+   290→  filter:
+   291→    drop-shadow(2px 0 0 var(--cap-border-strong)) drop-shadow(-2px 0 0 var(--cap-border-strong))
+   292→    drop-shadow(0 2px 0 var(--cap-border-strong)) drop-shadow(0 -2px 0 var(--cap-border-strong))
+   293→    drop-shadow(0 6px 14px rgba(47, 127, 209, 0.22));
+   294→  transition: filter 0.15s ease, transform 0.15s ease;
+   295→}
+   296→.cap-side-item:hover {
+   297→  transform: translateX(2px);
+   298→}
+   299→.cap-side-item[data-state='active'] {
+   300→  background: linear-gradient(180deg, #eaf4ff 0%, #cfe6fd 100%);
+   301→  filter:
+   302→    drop-shadow(2px 0 0 #5d9bd8) drop-shadow(-2px 0 0 #5d9bd8)
+   303→    drop-shadow(0 2px 0 #5d9bd8) drop-shadow(0 -2px 0 #5d9bd8)
+   304→    drop-shadow(0 8px 18px rgba(47, 127, 209, 0.4));
+   305→}
+   306→
+   307→.cap-skew-plate {
+   308→  background: linear-gradient(180deg, #ffffff 0%, #eef6ff 100%);
+   309→  clip-path: polygon(14px 0, 100% 0, calc(100% - 14px) 100%, 0 100%);
+   310→  filter:
+   311→    drop-shadow(2px 0 0 var(--cap-border-strong)) drop-shadow(-2px 0 0 var(--cap-border-strong))
+   312→    drop-shadow(0 2px 0 var(--cap-border-strong)) drop-shadow(0 -2px 0 var(--cap-border-strong));
+   313→}
+   314→
+   315→.cap-nav-bar {
+   316→  background: linear-gradient(180deg, #ffffff 0%, #eaf3fd 100%);
+   317→  clip-path: polygon(22px 0, 100% 0, calc(100% - 22px) 100%, 0 100%);
+   318→  filter:
+   319→    drop-shadow(2px 0 0 var(--cap-border-strong)) drop-shadow(-2px 0 0 var(--cap-border-strong))
+   320→    drop-shadow(0 2px 0 var(--cap-border-strong)) drop-shadow(0 -2px 0 var(--cap-border-strong))
+   321→    drop-shadow(0 8px 18px rgba(47, 127, 209, 0.25));
+   322→}
+   323→
+   324→.cap-tab {
+   325→  font-family: var(--font-heading-digi), var(--font-sans-prod), sans-serif;
+   326→  font-size: 1.0625rem;
+   327→  font-weight: 700;
+   328→  letter-spacing: 0.01em;
+   329→  color: var(--cap-bright);
+   330→  background: transparent;
+   331→  padding: 0.4rem 0.85rem;
+   332→  display: inline-flex;
+   333→  flex-direction: column;
+   334→  align-items: center;
+   335→  justify-content: center;
+   336→  gap: 0.1rem;
+   337→  border-radius: 8px;
+   338→  transition: color 0.15s ease, background 0.15s ease, transform 0.15s ease;
+   339→  white-space: nowrap;
+   340→  min-height: 56px;
+   341→  min-width: 84px;
+   342→}
+   343→.cap-tab:hover {
+   344→  color: var(--cap-cyan);
+   345→  background: rgba(124, 182, 236, 0.18);
+   346→  transform: translateY(-1px);
+   347→}
+   348→.cap-tab[data-state='active'] {
+   349→  color: var(--cap-cyan);
+   350→  background: linear-gradient(180deg, rgba(214, 235, 255, 0.95), rgba(178, 216, 250, 0.95));
+   351→  box-shadow: 0 0 0 2px rgba(93, 155, 216, 0.55), 0 4px 12px rgba(47, 127, 209, 0.3);
+   352→  font-weight: 800;
+   353→}
+   354→
+   355→.cap-badge-shield {
+   356→  position: relative;
+   357→  background: linear-gradient(180deg, #ffffff 0%, #eef6ff 100%);
+   358→  clip-path: polygon(0 0, 100% 0, 100% 82%, 50% 100%, 0 82%);
+   359→  filter:
+   360→    drop-shadow(2px 0 0 var(--cap-border-strong)) drop-shadow(-2px 0 0 var(--cap-border-strong))
+   361→    drop-shadow(0 2px 0 var(--cap-border-strong)) drop-shadow(0 -2px 0 var(--cap-border-strong))
+   362→    drop-shadow(0 8px 16px rgba(47, 127, 209, 0.28));
+   363→  transition: transform 0.15s ease;
+   364→}
+   365→.cap-badge-shield:hover {
+   366→  transform: translateY(-3px);
+   367→}
+   368→
+   369→.cap-logo {
+   370→  font-family: var(--font-display-digi), var(--font-sans-prod), sans-serif;
+   371→  font-style: italic;
+   372→  font-weight: 800;
+   373→  letter-spacing: 0.04em;
+   374→  color: #14355f;
+   375→  text-shadow: 2px 2px 0 rgba(124, 182, 236, 0.45);
+   376→}
+   377→
+   378→.cap-heading {
+   379→  font-family: var(--font-heading-digi), var(--font-sans-prod), sans-serif;
+   380→  font-size: 1.1875rem;
+   381→  letter-spacing: 0.01em;
+   382→  font-weight: 800;
+   383→  color: var(--cap-bright);
+   384→}
+   385→
+   386→.cap-mono {
+   387→  font-family: var(--font-mono-prod), ui-monospace, SFMono-Regular, Menlo, monospace;
+   388→}
+   389→
+   390→.cap-badge {
+   391→  border-color: var(--cap-border-strong);
+   392→  color: var(--cap-text);
+   393→  background: rgba(47, 127, 209, 0.08);
+   394→}
+   395→
+   396→.cap-input {
+   397→  background: #ffffff !important;
+   398→  border: 2px solid var(--cap-border-strong) !important;
+   399→  color: var(--cap-bright) !important;
+   400→  font-size: 1.0625rem;
+   401→  border-radius: 10px;
+   402→  box-shadow: 0 0 12px rgba(124, 182, 236, 0.25);
+   403→}
+   404→.cap-input::placeholder {
+   405→  color: #8aa7c9 !important;
+   406→}
+   407→
+   408→.cap-sev {
+   409→  display: inline-block;
+   410→  border-radius: 7px;
+   411→  padding: 0.05rem 0.45rem;
+   412→  font-size: 0.78rem;
+   413→  font-weight: 800;
+   414→  letter-spacing: 0.03em;
+   415→  line-height: 1.6;
+   416→  color: #ffffff;
+   417→  box-shadow: 0 2px 8px rgba(16, 49, 92, 0.25);
+   418→}
+   419→.cap-sev-critica { background: linear-gradient(180deg, #c0182b, #99061a); }
+   420→.cap-sev-alta { background: linear-gradient(180deg, #f07016, #d95f0e); }
+   421→.cap-sev-media { background: linear-gradient(180deg, #ffb020, #f59e0b); color: #10315c; }
+   422→.cap-sev-baixa { background: linear-gradient(180deg, #2fb45f, #1f9648); }
+   423→
+   424→.cap-btn-primary {
+   425→  background: linear-gradient(180deg, #ffb24d 0%, #f5920b 55%, #e07f0a 100%);
+   426→  color: #ffffff;
+   427→  text-shadow: 1px 1px 0 rgba(16, 49, 92, 0.35);
+   428→  font-family: var(--font-heading-digi), var(--font-sans-prod), sans-serif;
+   429→  font-weight: 800;
+   430→  letter-spacing: 0.02em;
+   431→  clip-path: polygon(10px 0, 100% 0, 100% calc(100% - 10px), calc(100% - 10px) 100%, 0 100%, 0 10px);
+   432→  filter:
+   433→    drop-shadow(2px 0 0 var(--cap-ink)) drop-shadow(-2px 0 0 var(--cap-ink))
+   434→    drop-shadow(0 2px 0 var(--cap-ink)) drop-shadow(0 -2px 0 var(--cap-ink));
+   435→  transition: transform 0.12s ease, filter 0.12s ease;
+   436→}
+   437→.cap-btn-primary:hover {
+   438→  filter:
+   439→    drop-shadow(2px 0 0 var(--cap-ink)) drop-shadow(-2px 0 0 var(--cap-ink))
+   440→    drop-shadow(0 2px 0 var(--cap-ink)) drop-shadow(0 -2px 0 var(--cap-ink))
+   441→    brightness(1.05);
+   442→  transform: translateY(-1px);
+   443→}
+   444→.cap-btn-primary:active {
+   445→  transform: translateY(2px);
+   446→}
+   447→
+   448→.cap-btn-steel {
+   449→  background: linear-gradient(180deg, #ddebfb 0%, #b9d6f3 60%, #a5c8ec 100%);
+   450→  color: #14355f;
+   451→  font-family: var(--font-heading-digi), var(--font-sans-prod), sans-serif;
+   452→  font-weight: 800;
+   453→  letter-spacing: 0.03em;
+   454→  clip-path: polygon(10px 0, 100% 0, 100% calc(100% - 10px), calc(100% - 10px) 100%, 0 100%, 0 10px);
+   455→  filter:
+   456→    drop-shadow(2px 0 0 #6f9fd0) drop-shadow(-2px 0 0 #6f9fd0)
+   457→    drop-shadow(0 2px 0 #6f9fd0) drop-shadow(0 -2px 0 #6f9fd0)
+   458→    drop-shadow(0 8px 16px rgba(47, 127, 209, 0.3));
+   459→  transition: transform 0.12s ease, filter 0.12s ease;
+   460→}
+   461→.cap-btn-steel:hover {
+   462→  filter:
+   463→    drop-shadow(2px 0 0 #6f9fd0) drop-shadow(-2px 0 0 #6f9fd0)
+   464→    drop-shadow(0 2px 0 #6f9fd0) drop-shadow(0 -2px 0 #6f9fd0)
+   465→    brightness(1.04);
+   466→  transform: translateY(-1px);
+   467→}
+   468→.cap-btn-steel:active {
+   469→  transform: translateY(2px);
+   470→}
+   471→
+   472→.cap-btn-ghost {
+   473→  background: #ffffff;
+   474→  color: #1d5fae;
+   475→  font-family: var(--font-heading-digi), var(--font-sans-prod), sans-serif;
+   476→  font-weight: 800;
+   477→  letter-spacing: 0.02em;
+   478→  clip-path: polygon(10px 0, 100% 0, 100% calc(100% - 10px), calc(100% - 10px) 100%, 0 100%, 0 10px);
+   479→  filter:
+   480→    drop-shadow(2px 0 0 var(--cap-border-strong)) drop-shadow(-2px 0 0 var(--cap-border-strong))
+   481→    drop-shadow(0 2px 0 var(--cap-border-strong)) drop-shadow(0 -2px 0 var(--cap-border-strong))
+   482→    drop-shadow(0 8px 16px rgba(47, 127, 209, 0.22));
+   483→  transition: background 0.15s ease, transform 0.12s ease;
+   484→}
+   485→.cap-btn-ghost:hover {
+   486→  background: #e3f0ff;
+   487→  transform: translateY(-1px);
+   488→}
+   489→
+   490→.cap-fade-in {
+   491→  animation: cap-fade-in 0.35s ease both;
+   492→}
+   493→@keyframes cap-fade-in {
+   494→  from { opacity: 0; transform: translateY(6px); }
+   495→  to { opacity: 1; transform: none; }
+   496→}
+   497→
+   498→.cap-blink {
+   499→  animation: cap-blink 1.2s steps(2) infinite;
+   500→}
+   501→@keyframes cap-blink {
+   502→  50% { opacity: 0.3; }
+   503→}
+   504→
+   505→.cap-dot-live {
+   506→  width: 9px;
+   507→  height: 9px;
+   508→  border-radius: 9999px;
+   509→  background: var(--cap-glow);
+   510→  box-shadow: 0 0 10px rgba(33, 164, 74, 0.7);
+   511→  animation: cap-blink 1.4s steps(2) infinite;
+   512→}
+   513→
+   514→.cap-radar {
+   515→  border: 2px solid rgba(16, 49, 92, 0.7);
+   516→  background:
+   517→    radial-gradient(circle, transparent 0 62%, rgba(83, 200, 255, 0.16) 63%, transparent 65%),
+   518→    radial-gradient(circle, transparent 0 30%, rgba(83, 200, 255, 0.16) 31%, transparent 33%),
+   519→    radial-gradient(circle at 50% 50%, rgba(47, 127, 209, 0.25), rgba(8, 21, 39, 0.96) 72%);
+   520→  overflow: hidden;
+   521→  box-shadow: inset 0 0 44px rgba(2, 8, 18, 0.65);
+   522→}
+   523→.cap-radar::before {
+   524→  content: '';
+   525→  position: absolute;
+   526→  left: 50%;
+   527→  top: 50%;
+   528→  width: 2px;
+   529→  height: 50%;
+   530→  background: linear-gradient(to top, rgba(63, 227, 126, 0.85), transparent);
+   531→  transform-origin: top center;
+   532→}
+   533→.cap-radar-sweep {
+   534→  position: absolute;
+   535→  inset: 0;
+   536→  background: conic-gradient(from 0deg, rgba(63, 227, 126, 0.22), transparent 22%);
+   537→  border-radius: 9999px;
+   538→  animation: cap-sweep 3.6s linear infinite;
+   539→}
+   540→@keyframes cap-sweep {
+   541→  to { transform: rotate(360deg); }
+   542→}
+   543→
+   544→.globe-pedestal {
+   545→  position: absolute;
+   546→  left: 50%;
+   547→  bottom: -4%;
+   548→  transform: translateX(-50%);
+   549→  width: 78%;
+   550→  height: 17%;
+   551→  border-radius: 50%;
+   552→  background:
+   553→    radial-gradient(ellipse at center,
+   554→      rgba(190, 228, 255, 0.9) 0%,
+   555→      rgba(120, 190, 245, 0.55) 28%,
+   556→      rgba(80, 150, 220, 0.28) 55%,
+   557→      transparent 74%);
+   558→  filter: blur(1px);
+   559→  animation: pedestal-pulse 3.2s ease-in-out infinite;
+   560→  pointer-events: none;
+   561→}
+   562→.globe-pedestal::before {
+   563→  content: '';
+   564→  position: absolute;
+   565→  inset: 12% 6%;
+   566→  border-radius: 50%;
+   567→  border: 2px solid rgba(190, 228, 255, 0.65);
+   568→  box-shadow: 0 0 18px rgba(120, 190, 245, 0.8), inset 0 0 18px rgba(120, 190, 245, 0.5);
+   569→}
+   570→.globe-pedestal::after {
+   571→  content: '';
+   572→  position: absolute;
+   573→  inset: 30% 18%;
+   574→  border-radius: 50%;
+   575→  border: 1.5px solid rgba(150, 205, 250, 0.5);
+   576→}
+   577→@keyframes pedestal-pulse {
+   578→  0%, 100% { opacity: 0.85; transform: translateX(-50%) scaleX(1); }
+   579→  50% { opacity: 1; transform: translateX(-50%) scaleX(1.03); }
+   580→}
+   581→
+   582→.cap-stripes {
+   583→  display: flex;
+   584→  gap: 5px;
+   585→  align-items: stretch;
+   586→}
+   587→.cap-stripes > i {
+   588→  display: block;
+   589→  width: 13px;
+   590→  background: linear-gradient(180deg, #ffb24d, #f5920b);
+   591→  transform: skewX(-24deg);
+   592→  border-radius: 2px;
+   593→  box-shadow: 0 2px 6px rgba(245, 146, 11, 0.4);
+   594→}
+   595→
+   596→.cap-gate-spin {
+   597→  animation: cap-gate-spin 2.6s linear infinite;
+   598→  transform-origin: center;
+   599→}
+   600→@keyframes cap-gate-spin {
+   601→  to { transform: rotate(360deg); }
+   602→}
+   603→
+   604→.cap-float {
+   605→  animation: cap-float 4.5s ease-in-out infinite;
+   606→}
+   607→@keyframes cap-float {
+   608→  0%, 100% { transform: translateY(0); }
+   609→  50% { transform: translateY(-8px); }
+   610→}
+   611→
+   612→/* ---------- VÍDEO ---------- */
+   613→.cap-video-caption {
+   614→  text-shadow: 1px 1px 0 rgba(8, 20, 38, 0.9);
+   615→  box-shadow: 0 6px 18px rgba(8, 20, 38, 0.4);
+   616→}
+   617→
+   618→/* ---------- TRILHA DA DEFESA (fliperama) ---------- */
+   619→.font-pixel {
+   620→  font-family: var(--font-pixel), 'JetBrains Mono', monospace;
+   621→  letter-spacing: 0.02em;
+   622→}
+   623→
+   624→.trail-map-panel {
+   625→  border-color: #10315c;
+   626→  box-shadow:
+   627→    0 0 0 1px rgba(255, 255, 255, 0.85) inset,
+   628→    0 0 24px rgba(16, 49, 92, 0.35),
+   629→    0 16px 30px -22px rgba(16, 49, 92, 0.6);
+   630→}
+   631→
+   632→.trail-sky {
+   633→  background:
+   634→    radial-gradient(720px 300px at 16% 0%, rgba(255, 255, 255, 0.5), transparent 60%),
+   635→    linear-gradient(180deg, #cfeaff 0%, #a9dcfb 58%, #8fd0f7 100%);
+   636→}
+   637→
+   638→.trail-sea {
+   639→  background: linear-gradient(180deg, #4aa3e8 0%, #3c96dd 60%, #2f7fd1 100%);
+   640→}
+   641→
+   642→.trail-cloud {
+   643→  filter: drop-shadow(4px 4px 0 rgba(16, 49, 92, 0.16));
+   644→  animation: cap-float 7s ease-in-out infinite;
+   645→}
+   646→
+   647→.trail-ground {
+   648→  background:
+   649→    linear-gradient(180deg, #37b45f 0 14px, #2a9a4e 14px 18px, #a5691f 18px 100%);
+   650→  box-shadow: inset 0 20px 0 rgba(255, 255, 255, 0.12);
+   651→}
+   652→.trail-ground::before {
+   653→  content: '';
+   654→  position: absolute;
+   655→  inset: 18px 0 0 0;
+   656→  background:
+   657→    repeating-linear-gradient(90deg, transparent 0 46px, rgba(13, 32, 56, 0.16) 46px 52px, transparent 52px 96px),
+   658→    repeating-linear-gradient(0deg, transparent 0 20px, rgba(13, 32, 56, 0.1) 20px 24px, transparent 24px 44px);
+   659→}
+   660→
+   661→.trail-bush {
+   662→  width: 64px;
+   663→  height: 22px;
+   664→  background:
+   665→    linear-gradient(#2fb45f, #2fb45f) 0 8px / 20px 14px no-repeat,
+   666→    linear-gradient(#37c46b, #37c46b) 16px 0 / 28px 22px no-repeat,
+   667→    linear-gradient(#2fb45f, #2fb45f) 42px 8px / 20px 14px no-repeat;
+   668→  filter: drop-shadow(3px 3px 0 rgba(16, 49, 92, 0.25));
+   669→}
+   670→
+   671→.trail-node {
+   672→  position: relative;
+   673→  display: flex;
+   674→  align-items: center;
+   675→  justify-content: center;
+   676→  width: clamp(2.5rem, 4.6vw, 4rem);
+   677→  height: clamp(2.5rem, 4.6vw, 4rem);
+   678→  border: 3px solid #10315c;
+   679→  border-radius: 8px;
+   680→  box-shadow:
+   681→    0 5px 0 #10315c,
+   682→    0 10px 18px rgba(16, 49, 92, 0.4),
+   683→    inset 0 0 0 2px rgba(255, 255, 255, 0.22);
+   684→  transition: transform 0.14s ease, box-shadow 0.14s ease, filter 0.14s ease;
+   685→}
+   686→.trail-node:hover:not(:disabled) {
+   687→  transform: translateY(-3px);
+   688→  filter: brightness(1.06);
+   689→}
+   690→.trail-node:active:not(:disabled) {
+   691→  transform: translateY(2px);
+   692→  box-shadow:
+   693→    0 2px 0 #10315c,
+   694→    0 6px 12px rgba(16, 49, 92, 0.4),
+   695→    inset 0 0 0 2px rgba(255, 255, 255, 0.22);
+   696→}
+   697→
+   698→.trail-node-current {
+   699→  background: linear-gradient(180deg, #ffb24d 0%, #f5920b 62%, #e07f0a 100%);
+   700→  animation: trail-bounce 1.6s ease-in-out infinite;
+   701→  cursor: pointer;
+   702→}
+   703→.trail-node-done {
+   704→  background: linear-gradient(180deg, #3ac46c 0%, #21a44a 62%, #178a3a 100%);
+   705→  cursor: pointer;
+   706→}
+   707→.trail-node-locked {
+   708→  background: linear-gradient(180deg, #c3d3e6 0%, #9fb4cc 100%);
+   709→  cursor: not-allowed;
+   710→  box-shadow:
+   711→    0 5px 0 #5a7396,
+   712→    0 8px 14px rgba(16, 49, 92, 0.25),
+   713→    inset 0 0 0 2px rgba(255, 255, 255, 0.3);
+   714→}
+   715→.trail-node-boss {
+   716→  border-radius: 12px;
+   717→  width: clamp(3rem, 5.4vw, 4.6rem);
+   718→  height: clamp(3rem, 5.4vw, 4.6rem);
+   719→}
+   720→.trail-node-boss.trail-node-current {
+   721→  background: linear-gradient(180deg, #b02338 0%, #8f1622 70%, #6d0f1a 100%);
+   722→  box-shadow:
+   723→    0 5px 0 #10315c,
+   724→    0 0 26px rgba(225, 29, 46, 0.55),
+   725→    0 10px 18px rgba(16, 49, 92, 0.4),
+   726→    inset 0 0 0 2px rgba(255, 255, 255, 0.22);
+   727→}
+   728→.trail-node-boss.trail-node-done {
+   729→  background: linear-gradient(180deg, #ffc94d 0%, #ffb020 55%, #e07f0a 100%);
+   730→  box-shadow:
+   731→    0 5px 0 #10315c,
+   732→    0 0 26px rgba(255, 176, 32, 0.65),
+   733→    0 10px 18px rgba(16, 49, 92, 0.4),
+   734→    inset 0 0 0 2px rgba(255, 255, 255, 0.3);
+   735→}
+   736→
+   737→@keyframes trail-bounce {
+   738→  0%, 100% { transform: translateY(0); }
+   739→  50% { transform: translateY(-7px); }
+   740→}
+   741→.trail-float {
+   742→  animation: cap-float 3.4s ease-in-out infinite;
+   743→}
+   744→
+   745→.cap-pulse {
+   746→  animation: cap-blink 1.1s steps(2) infinite;
+   747→}
+   748→
+   749→.trail-castle {
+   750→  filter: drop-shadow(0 4px 0 rgba(16, 49, 92, 0.5)) drop-shadow(0 8px 14px rgba(16, 49, 92, 0.35));
+   751→  transition: filter 0.4s ease;
+   752→}
+   753→.trail-castle-safe {
+   754→  filter: drop-shadow(0 4px 0 rgba(16, 49, 92, 0.5)) drop-shadow(0 0 18px rgba(63, 227, 126, 0.8));
+   755→}
+   756→
+   757→.cap-quiz-option {
+   758→  display: flex;
+   759→  align-items: center;
+   760→  gap: 10px;
+   761→  width: 100%;
+   762→  text-align: left;
+   763→  padding: 0.55rem 0.8rem;
+   764→  border: 2px solid var(--cap-border-strong);
+   765→  border-radius: 8px;
+   766→  background: #ffffff;
+   767→  font-size: 0.9rem;
+   768→  font-weight: 700;
+   769→  color: var(--cap-bright);
+   770→  transition: background 0.12s ease, transform 0.12s ease, border-color 0.12s ease;
+   771→}
+   772→.cap-quiz-option .cap-mono {
+   773→  display: inline-flex;
+   774→  align-items: center;
+   775→  justify-content: center;
+   776→  width: 1.5rem;
+   777→  height: 1.5rem;
+   778→  flex-shrink: 0;
+   779→  border-radius: 5px;
+   780→  background: #dcebfd;
+   781→  color: var(--cap-cyan);
+   782→  font-size: 0.75rem;
+   783→  font-weight: 800;
+   784→}
+   785→.cap-quiz-option:hover {
+   786→  background: #eaf4ff;
+   787→  border-color: #2f7fd1;
+   788→  transform: translateX(3px);
+   789→}
+   790→.cap-quiz-wrong {
+   791→  animation: trail-shake 0.4s ease;
+   792→  border-color: var(--cap-danger) !important;
+   793→  background: #c0182b14 !important;
+   794→}
+   795→@keyframes trail-shake {
+   796→  0%, 100% { transform: translateX(0); }
+   797→  25% { transform: translateX(-6px); }
+   798→  50% { transform: translateX(5px); }
+   799→  75% { transform: translateX(-3px); }
+   800→}
+   801→
+   802→.cap-tool-row {
+   803→  display: flex;
+   804→  flex-wrap: wrap;
+   805→  align-items: baseline;
+   806→  gap: 4px 10px;
+   807→  width: 100%;
+   808→  padding: 0.5rem 0.7rem;
+   809→  border: 2px solid var(--cap-border);
+   810→  border-radius: 8px;
+   811→  background: #ffffff;
+   812→  transition: border-color 0.12s ease, background 0.12s ease;
+   813→}
+   814→a.cap-tool-row:hover {
+   815→  border-color: #2f7fd1;
+   816→  background: #eaf4ff;
+   817→}
+   818→
+   819→.cap-rule-card {
+   820→  display: flex;
+   821→  flex-direction: column;
+   822→  align-items: flex-start;
+   823→  gap: 4px;
+   824→  padding: 0.9rem 1rem;
+   825→  border: 2px solid var(--cap-border);
+   826→  border-radius: 10px;
+   827→  background:
+   828→    linear-gradient(180deg, rgba(47, 127, 209, 0.06), rgba(47, 127, 209, 0) 40%),
+   829→    #ffffff;
+   830→  box-shadow: 0 10px 20px -16px rgba(16, 49, 92, 0.5);
+   831→  text-align: left;
+   832→  transition: transform 0.14s ease, box-shadow 0.14s ease, border-color 0.14s ease;
+   833→}
+   834→.cap-rule-card:hover {
+   835→  transform: translateY(-3px);
+   836→  border-color: var(--cap-orange);
+   837→  box-shadow: 0 14px 24px -16px rgba(224, 127, 10, 0.55);
+   838→}
+   839→
+   840→/* ---------- TRILHA: fantasma animado ---------- */
+   841→.ghost-sprite-body {
+   842→  animation: ghost-float 2.8s ease-in-out infinite;
+   843→  filter: drop-shadow(0 3px 0 rgba(16, 49, 92, 0.22));
+   844→}
+   845→@keyframes ghost-float {
+   846→  0%, 100% { transform: translateY(0); }
+   847→  50% { transform: translateY(-7px); }
+   848→}
+   849→.ghost-sprite-shadow {
+   850→  display: block;
+   851→  width: 58%;
+   852→  height: 6px;
+   853→  border-radius: 999px;
+   854→  background: rgba(13, 32, 56, 0.3);
+   855→  margin-top: -3px;
+   856→  animation: ghost-shadow 2.8s ease-in-out infinite;
+   857→}
+   858→@keyframes ghost-shadow {
+   859→  0%, 100% { transform: scaleX(1); opacity: 0.9; }
+   860→  50% { transform: scaleX(0.7); opacity: 0.5; }
+   861→}
+   862→.ghost-walker {
+   863→  transition: left 1.15s cubic-bezier(0.5, 0, 0.3, 1), top 1.15s cubic-bezier(0.5, 0, 0.3, 1);
+   864→}
+   865→.ghost-walk .ghost-sprite-body { animation: ghost-stride 0.5s ease-in-out infinite; }
+   866→.ghost-walk .ghost-sprite-shadow { animation: none; opacity: 0.6; }
+   867→@keyframes ghost-stride {
+   868→  0%, 100% { transform: translateY(0) rotate(-5deg); }
+   869→  50% { transform: translateY(-12px) rotate(5deg); }
+   870→}
+   871→
+   872→/* ---------- TRILHA: laboratório de terminal ---------- */
+   873→.cap-terminal {
+   874→  overflow: hidden;
+   875→  border: 2px solid #10315c;
+   876→  border-radius: 10px;
+   877→  background: #0d2038;
+   878→  box-shadow:
+   879→    inset 0 0 0 2px rgba(124, 182, 236, 0.14),
+   880→    0 14px 24px -18px rgba(13, 32, 56, 0.9);
+   881→}
+   882→.cap-terminal-bar {
+   883→  display: flex;
+   884→  align-items: center;
+   885→  gap: 8px;
+   886→  padding: 0.5rem 0.75rem;
+   887→  background: linear-gradient(90deg, #16407a, #10315c);
+   888→  color: #7cb6ec;
+   889→}
+   890→.cap-terminal-status {
+   891→  margin-left: auto;
+   892→  display: inline-flex;
+   893→  align-items: center;
+   894→  gap: 5px;
+   895→  font-family: var(--font-pixel), monospace;
+   896→  font-size: 0.56rem;
+   897→  letter-spacing: 0.08em;
+   898→  color: #ffb020;
+   899→}
+   900→.cap-terminal-status[data-done='true'] { color: #4be38a; }
+   901→.cap-terminal-mission {
+   902→  padding: 0.45rem 0.8rem;
+   903→  font-size: 0.8rem;
+   904→  font-weight: 700;
+   905→  color: #d8e9fb;
+   906→  border-bottom: 1px solid rgba(124, 182, 236, 0.22);
+   907→}
+   908→.cap-terminal-body {
+   909→  height: 172px;
+   910→  overflow-y: auto;
+   911→  padding: 0.6rem 0.8rem;
+   912→  font-family: var(--font-mono-prod), ui-monospace, SFMono-Regular, Menlo, monospace;
+   913→  font-size: 0.76rem;
+   914→  line-height: 1.5;
+   915→}
+   916→.cap-terminal-line { white-space: pre-wrap; word-break: break-word; }
+   917→.cap-terminal-boot { color: #7cb6ec; }
+   918→.cap-terminal-cmd { color: #ffffff; font-weight: 700; margin-top: 4px; }
+   919→.cap-terminal-out { color: #c8ddf2; }
+   920→.cap-terminal-err { color: #ff8f9c; font-weight: 700; }
+   921→.cap-terminal-ok { color: #4be38a; font-weight: 700; margin-top: 4px; }
+   922→.cap-terminal-prompt { color: #4be38a; font-weight: 700; }
+   923→.cap-terminal-input {
+   924→  display: flex;
+   925→  align-items: center;
+   926→  gap: 8px;
+   927→  padding: 0.55rem 0.8rem;
+   928→  border-top: 1px solid rgba(124, 182, 236, 0.22);
+   929→  background: #081726;
+   930→  font-family: var(--font-mono-prod), ui-monospace, SFMono-Regular, Menlo, monospace;
+   931→  font-size: 0.82rem;
+   932→}
+   933→.cap-terminal-input input {
+   934→  flex: 1;
+   935→  min-width: 0;
+   936→  background: transparent;
+   937→  border: none;
+   938→  outline: none;
+   939→  color: #ffffff;
+   940→  caret-color: #4be38a;
+   941→}
+   942→.cap-terminal-input input::placeholder { color: #4f7099; }
+   943→.cap-terminal-input input:disabled { color: #4be38a; }
+   944→.cap-terminal-chips {
+   945→  display: flex;
+   946→  flex-wrap: wrap;
+   947→  gap: 6px;
+   948→  padding: 0.55rem 0.8rem 0.7rem;
+   949→  border-top: 1px dashed rgba(124, 182, 236, 0.25);
+   950→}
+   951→.cap-terminal-chip {
+   952→  display: inline-flex;
+   953→  align-items: center;
+   954→  gap: 5px;
+   955→  padding: 0.28rem 0.6rem;
+   956→  border: 1.5px solid #2f7fd1;
+   957→  border-radius: 6px;
+   958→  background: #0d2038;
+   959→  color: #7cb6ec;
+   960→  font-family: var(--font-mono-prod), ui-monospace, SFMono-Regular, Menlo, monospace;
+   961→  font-size: 0.68rem;
+   962→  font-weight: 700;
+   963→  transition: background 0.12s ease, color 0.12s ease, transform 0.12s ease;
+   964→}
+   965→.cap-terminal-chip:hover {
+   966→  background: #16407a;
+   967→  color: #ffffff;
+   968→  transform: translateY(-1px);
+   969→}
+   970→
+   971→/* ---------- TRILHA: certificado ---------- */
+   972→.cap-cert-name-input {
+   973→  border-color: var(--cap-border-strong);
+   974→  background: #ffffff;
+   975→  font-weight: 700;
+   976→}
+   977→.cap-cert-wrap {
+   978→  display: flex;
+   979→  justify-content: center;
+   980→}
+   981→.cap-cert-paper {
+   982→  position: relative;
+   983→  width: 100%;
+   984→  max-width: 800px;
+   985→  padding: 26px 26px 20px;
+   986→  background:
+   987→    radial-gradient(620px 220px at 50% 0%, rgba(124, 182, 236, 0.18), transparent 70%),
+   988→    linear-gradient(180deg, #ffffff, #f0f7ff);
+   989→  border: 3px solid #10315c;
+   990→  border-radius: 14px;
+   991→  box-shadow:
+   992→    0 0 0 6px #ffffff,
+   993→    0 0 0 9px #2f7fd1,
+   994→    0 28px 44px -26px rgba(16, 49, 92, 0.6);
+   995→  print-color-adjust: exact;
+   996→  -webkit-print-color-adjust: exact;
+   997→}
+   998→.cap-cert-frame i {
+   999→  position: absolute;
+  1000→  width: 13px;
+  1001→  height: 13px;
+  1002→  background: #f5920b;
+  1003→  border: 3px solid #10315c;
+  1004→  border-radius: 3px;
+  1005→}
+  1006→.cap-cert-frame i:nth-child(1) { top: 9px; left: 9px; }
+  1007→.cap-cert-frame i:nth-child(2) { top: 9px; right: 9px; }
+  1008→.cap-cert-frame i:nth-child(3) { bottom: 9px; left: 9px; }
+  1009→.cap-cert-frame i:nth-child(4) { bottom: 9px; right: 9px; }
+  1010→.cap-cert-name {
+  1011→  min-height: 1.9rem;
+  1012→  letter-spacing: 0.04em;
+  1013→}
+  1014→.cap-cert-name-rule {
+  1015→  display: block;
+  1016→  width: min(320px, 72%);
+  1017→  height: 3px;
+  1018→  background: linear-gradient(90deg, transparent, #2f7fd1, transparent);
+  1019→}
+  1020→.cap-cert-grid {
+  1021→  display: grid;
+  1022→  grid-template-columns: 1fr 1fr;
+  1023→  gap: 6px 20px;
+  1024→  max-width: 660px;
+  1025→  margin-inline: auto;
+  1026→}
+  1027→.cap-cert-grid li {
+  1028→  display: flex;
+  1029→  align-items: flex-start;
+  1030→  gap: 8px;
+  1031→  font-size: 0.78rem;
+  1032→  font-weight: 600;
+  1033→  color: var(--cap-text);
+  1034→}
+  1035→.cap-cert-stats {
+  1036→  display: flex;
+  1037→  flex-wrap: wrap;
+  1038→  justify-content: center;
+  1039→  gap: 8px 22px;
+  1040→  font-size: 0.8rem;
+  1041→  font-weight: 600;
+  1042→  color: var(--cap-dim);
+  1043→}
+  1044→.cap-cert-stats b {
+  1045→  color: var(--cap-orange-deep);
+  1046→  font-weight: 800;
+  1047→}
+  1048→.cap-cert-foot {
+  1049→  display: flex;
+  1050→  align-items: flex-end;
+  1051→  justify-content: space-between;
+  1052→  gap: 16px;
+  1053→  margin-top: 16px;
+  1054→  border-top: 2px dashed rgba(16, 49, 92, 0.28);
+  1055→  padding-top: 12px;
+  1056→}
+  1057→.cap-cert-sign { text-align: center; }
+  1058→.cap-cert-sign-rule {
+  1059→  display: block;
+  1060→  width: min(200px, 30vw);
+  1061→  height: 2px;
+  1062→  background: #10315c;
+  1063→  margin: 4px auto;
+  1064→}
+  1065→.cap-cert-meta {
+  1066→  text-align: right;
+  1067→  font-size: 0.78rem;
+  1068→  color: var(--cap-bright);
+  1069→}
+  1070→
+  1071→@media print {
+  1072→  @page { size: A4 landscape; margin: 10mm; }
+  1073→  body * { visibility: hidden !important; }
+  1074→  .cap-cert-paper,
+  1075→  .cap-cert-paper * {
+  1076→    visibility: visible !important;
+  1077→    print-color-adjust: exact;
+  1078→    -webkit-print-color-adjust: exact;
+  1079→  }
+  1080→  .cap-cert-paper {
+  1081→    position: fixed;
+  1082→    top: 12mm;
+  1083→    left: 50%;
+  1084→    transform: translateX(-50%);
+  1085→    width: 262mm;
+  1086→    max-width: none;
+  1087→    box-shadow: 0 0 0 6px #ffffff, 0 0 0 9px #2f7fd1;
+  1088→  }
+  1089→}
+  1090→
+  1091→@media (prefers-reduced-motion: reduce) {
+  1092→  .trail-node-current, .trail-float, .trail-cloud, .cap-pulse, .cap-quiz-wrong,
+  1093→  .ghost-sprite-body, .ghost-sprite-shadow, .ghost-walk .ghost-sprite-body { animation: none; }
+  1094→  .ghost-walker { transition: none; }
+  1095→}
+  1096→
+  1097→.dash-grid {
+  1098→  display: grid;
+  1099→  gap: 16px 12px;
+  1100→  grid-template-columns: 208px repeat(15, minmax(0, 1fr));
+  1101→  grid-template-areas:
+  1102→    "video video video video video video video video video video video hero hero hero hero hero"
+  1103→    "side  chips chips chips chips chips chips globe globe globe globe globe globe rail rail rail"
+  1104→    "perigo perigo perigo perigo perigo perigo defesa defesa defesa defesa defesa defesa defesa rail rail rail"
+  1105→    "hacker hacker hacker hacker hacker hacker hacker hacker hacker hacker hacker hacker hacker rail rail rail"
+  1106→    "osint osint osint osint osint osint osint osint osint osint osint osint osint osint osint osint"
+  1107→    "payload payload payload payload postura postura postura postura alertas alertas alertas alertas frota frota frota frota";
+  1108→}
+  1109→.area-side { grid-area: side; }
+  1110→.area-osint { grid-area: osint; }
+  1111→.area-hero { grid-area: hero; }
+  1112→.area-video { grid-area: video; }
+  1113→.area-chips { grid-area: chips; }
+  1114→.area-globe { grid-area: globe; }
+  1115→.area-rail { grid-area: rail; }
+  1116→.area-perigo { grid-area: perigo; }
+  1117→.area-defesa { grid-area: defesa; }
+  1118→.area-hacker { grid-area: hacker; }
+  1119→.area-payload { grid-area: payload; }
+  1120→.area-alertas { grid-area: alertas; }
+  1121→.area-frota { grid-area: frota; }
+  1122→
+  1123→@media (max-width: 1279px) {
+  1124→  .dash-grid {
+  1125→    grid-template-columns: repeat(2, minmax(0, 1fr));
+  1126→    grid-template-areas:
+  1127→      "video video"
+  1128→      "hero  hero"
+  1129→      "chips chips"
+  1130→      "globe rail"
+  1131→      "perigo perigo"
+  1132→      "defesa defesa"
+  1133→      "hacker hacker"
+  1134→      "osint osint"
+  1135→      "payload postura"
+  1136→      "alertas alertas"
+  1137→      "frota  frota";
+  1138→  }
+  1139→  .area-side { display: none; }
+  1140→}
+  1141→
+  1142→@media (max-width: 899px) {
+  1143→  .dash-grid {
+  1144→    grid-template-columns: minmax(0, 1fr);
+  1145→    grid-template-areas:
+  1146→      "video"
+  1147→      "hero"
+  1148→      "chips"
+  1149→      "globe"
+  1150→      "rail"
+  1151→      "perigo"
+  1152→      "defesa"
+  1153→      "hacker"
+  1154→      "osint"
+  1155→      "payload"
+  1156→      "postura"
+  1157→      "alertas"
+  1158→      "frota";
+  1159→  }
+  1160→}
+  1161→
+  1162→::-webkit-scrollbar { width: 9px; height: 9px; }
+  1163→::-webkit-scrollbar-track { background: transparent; }
+  1164→::-webkit-scrollbar-thumb {
+  1165→  background: rgba(16, 49, 92, 0.28);
+  1166→  border-radius: 9999px;
+  1167→  border: 2px solid transparent;
+  1168→  background-clip: padding-box;
+  1169→}
+  1170→::-webkit-scrollbar-thumb:hover { background-color: rgba(16, 49, 92, 0.45); }
+  1171→
+  1172→@media (prefers-reduced-motion: reduce) {
+  1173→  .cap-blink, .cap-radar-sweep, .cap-fade-in, .cap-float, .cap-gate-spin, .globe-pedestal { animation: none; }
+  1174→  html { scroll-behavior: auto; }
+  1175→}
+  1176→
+  1177→/* ── Relatório executivo (impressão / PDF via Ctrl+P) ─────────────────── */
+  1178→@media print {
+  1179→  header, footer, nav, .cap-side-rail, [data-tut], button, .no-print {
+  1180→    display: none !important;
+  1181→  }
+  1182→  body, .cap-bg-grid {
+  1183→    background: #fff !important;
+  1184→  }
+  1185→  main {
+  1186→    max-width: 100% !important;
+  1187→    padding: 0 !important;
+  1188→  }
+  1189→  .cap-panel {
+  1190→    break-inside: avoid;
+  1191→    border: 1px solid #999 !important;
+  1192→    box-shadow: none !important;
+  1193→    background: #fff !important;
+  1194→  }
+  1195→  a[href]::after {
+  1196→    content: '';
+  1197→  }
+  1198→}
+  1199→
+  1200→/* ============ Tela cheia (FullscreenButton · data-fs-root) ============ */
+  1201→[data-fs-root]:fullscreen {
+  1202→  background: #0b1524;
+  1203→}
+  1204→/* palco da trilha 3D: estica a cadeia de molduras em tela cheia */
+  1205→#trilha-fs-root:fullscreen {
+  1206→  display: flex;
+  1207→  flex-direction: column;
+  1208→}
+  1209→#trilha-fs-root:fullscreen > .fs-frame,
+  1210→#trilha-fs-root:fullscreen .fs-inner {
+  1211→  flex: 1 1 auto;
+  1212→  display: flex;
+  1213→  flex-direction: column;
+  1214→  min-height: 0;
+  1215→}
+  1216→#trilha-fs-root:fullscreen .fs-stage {
+  1217→  flex: 1 1 auto !important;
+  1218→  height: auto !important;
+  1219→  min-height: 0 !important;
+  1220→}
+  1221→
+  1222→/* ══════════════════════════════════════════════════════════════════════════
+  1223→   CAPYBER v2 — KIT DE DESIGN "OPERAÇÃO GRANDE SALTO"
+  1224→   40 melhorias de design · utilitários novos · surreal kit · tela cheia
+  1225→   ══════════════════════════════════════════════════════════════════════════ */
+  1226→
+  1227→/* ---------- D01 · Vidro fosco (glass) para barras e overlays ---------- */
+  1228→.cap-glass {
+  1229→  background: linear-gradient(180deg, rgba(255, 255, 255, 0.82), rgba(240, 248, 255, 0.68));
+  1230→  backdrop-filter: blur(14px) saturate(1.35);
+  1231→  -webkit-backdrop-filter: blur(14px) saturate(1.35);
+  1232→  border: 1px solid rgba(185, 212, 240, 0.85);
+  1233→  box-shadow: 0 10px 30px -18px rgba(16, 49, 92, 0.45), inset 0 1px 0 rgba(255, 255, 255, 0.9);
+  1234→}
+  1235→
+  1236→/* ---------- D02 · Hover de card com elevação suave ---------- */
+  1237→.cap-card-hover {
+  1238→  transition: transform 0.22s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.22s ease, border-color 0.22s ease;
+  1239→  will-change: transform;
+  1240→}
+  1241→@media (hover: hover) {
+  1242→  .cap-card-hover:hover {
+  1243→    transform: translateY(-3px);
+  1244→    border-color: #7fb3e6;
+  1245→    box-shadow:
+  1246→      0 0 0 1px rgba(255, 255, 255, 0.85) inset,
+  1247→      0 0 22px rgba(124, 182, 236, 0.5),
+  1248→      0 22px 38px -22px rgba(16, 49, 92, 0.55);
+  1249→  }
+  1250→}
+  1251→
+  1252→/* ---------- D03 · Underline animado nas abas do menu ---------- */
+  1253→.cap-tab { position: relative; overflow: hidden; }
+  1254→.cap-tab::after {
+  1255→  content: '';
+  1256→  position: absolute;
+  1257→  left: 18%;
+  1258→  right: 18%;
+  1259→  bottom: 6px;
+  1260→  height: 3px;
+  1261→  border-radius: 3px;
+  1262→  background: linear-gradient(90deg, transparent, var(--cap-orange), transparent);
+  1263→  transform: scaleX(0);
+  1264→  transition: transform 0.25s cubic-bezier(0.22, 1, 0.36, 1);
+  1265→}
+  1266→.cap-tab:hover::after { transform: scaleX(0.6); }
+  1267→.cap-tab[data-state='active']::after { transform: scaleX(1); }
+  1268→
+  1269→/* ---------- D04 · Texto com gradiente de marca ---------- */
+  1270→.cap-gradient-text {
+  1271→  background: linear-gradient(92deg, #123a6b 0%, #2569b8 42%, #f5920b 100%);
+  1272→  -webkit-background-clip: text;
+  1273→  background-clip: text;
+  1274→  color: transparent;
+  1275→}
+  1276→
+  1277→/* ---------- D05 · Números tabulares (contadores estáveis) ---------- */
+  1278→.cap-num { font-variant-numeric: tabular-nums; font-feature-settings: 'tnum'; }
+  1279→
+  1280→/* ---------- D06 · Scrollbar slim com identidade ---------- */
+  1281→.cap-scroll-slim { scrollbar-width: thin; scrollbar-color: #9cc3ea transparent; }
+  1282→.cap-scroll-slim::-webkit-scrollbar { width: 8px; height: 8px; }
+  1283→.cap-scroll-slim::-webkit-scrollbar-track { background: transparent; }
+  1284→.cap-scroll-slim::-webkit-scrollbar-thumb {
+  1285→  background: linear-gradient(180deg, #9cc3ea, #6f9fd0);
+  1286→  border-radius: 8px;
+  1287→  border: 2px solid transparent;
+  1288→  background-clip: padding-box;
+  1289→}
+  1290→.cap-scroll-slim::-webkit-scrollbar-thumb:hover { background: #5d92c8; background-clip: padding-box; }
+  1291→
+  1292→/* ---------- D07 · Stagger de entrada (listas que revelam em cascata) ---------- */
+  1293→.cap-stagger > * { animation: cap-rise 0.5s cubic-bezier(0.22, 1, 0.36, 1) both; }
+  1294→.cap-stagger > *:nth-child(1) { animation-delay: 0.02s; }
+  1295→.cap-stagger > *:nth-child(2) { animation-delay: 0.06s; }
+  1296→.cap-stagger > *:nth-child(3) { animation-delay: 0.1s; }
+  1297→.cap-stagger > *:nth-child(4) { animation-delay: 0.14s; }
+  1298→.cap-stagger > *:nth-child(5) { animation-delay: 0.18s; }
+  1299→.cap-stagger > *:nth-child(6) { animation-delay: 0.22s; }
+  1300→.cap-stagger > *:nth-child(7) { animation-delay: 0.26s; }
+  1301→.cap-stagger > *:nth-child(8) { animation-delay: 0.3s; }
+  1302→.cap-stagger > *:nth-child(9) { animation-delay: 0.34s; }
+  1303→.cap-stagger > *:nth-child(10) { animation-delay: 0.38s; }
+  1304→.cap-stagger > *:nth-child(11) { animation-delay: 0.42s; }
+  1305→.cap-stagger > *:nth-child(12) { animation-delay: 0.46s; }
+  1306→@keyframes cap-rise {
+  1307→  from { opacity: 0; transform: translateY(10px); }
+  1308→  to { opacity: 1; transform: none; }
+  1309→}
+  1310→
+  1311→/* ---------- D08 · Skeleton com brilho passante ---------- */
+  1312→.cap-skeleton {
+  1313→  position: relative;
+  1314→  overflow: hidden;
+  1315→  background: #e4eefb;
+  1316→  border-radius: 8px;
+  1317→}
+  1318→.cap-skeleton::after {
+  1319→  content: '';
+  1320→  position: absolute;
+  1321→  inset: 0;
+  1322→  background: linear-gradient(100deg, transparent 24%, rgba(255, 255, 255, 0.75) 50%, transparent 76%);
+  1323→  animation: cap-shimmer 1.7s ease-in-out infinite;
+  1324→}
+  1325→@keyframes cap-shimmer {
+  1326→  from { transform: translateX(-100%); }
+  1327→  to { transform: translateX(100%); }
+  1328→}
+  1329→
+  1330→/* ---------- D09 · Anel de pulso para alvos/alertas ---------- */
+  1331→.cap-pulse-ring { position: relative; }
+  1332→.cap-pulse-ring::before {
+  1333→  content: '';
+  1334→  position: absolute;
+  1335→  inset: -4px;
+  1336→  border-radius: inherit;
+  1337→  border: 2px solid rgba(245, 146, 11, 0.75);
+  1338→  animation: cap-pulse-ring 1.8s cubic-bezier(0.2, 0.6, 0.4, 1) infinite;
+  1339→  pointer-events: none;
+  1340→}
+  1341→@keyframes cap-pulse-ring {
+  1342→  0% { transform: scale(0.9); opacity: 0.9; }
+  1343→  100% { transform: scale(1.35); opacity: 0; }
+  1344→}
+  1345→
+  1346→/* ---------- D10 · Botão de perigo e de sucesso ---------- */
+  1347→.cap-btn-danger {
+  1348→  background: linear-gradient(180deg, #e0243a 0%, #c0182b 55%, #99061a 100%);
+  1349→  color: #fff;
+  1350→  text-shadow: 1px 1px 0 rgba(16, 49, 92, 0.4);
+  1351→  font-family: var(--font-heading-digi), var(--font-sans-prod), sans-serif;
+  1352→  font-weight: 800;
+  1353→  letter-spacing: 0.02em;
+  1354→  clip-path: polygon(10px 0, 100% 0, 100% calc(100% - 10px), calc(100% - 10px) 100%, 0 100%, 0 10px);
+  1355→  filter: drop-shadow(2px 0 0 #4a0a12) drop-shadow(-2px 0 0 #4a0a12) drop-shadow(0 2px 0 #4a0a12) drop-shadow(0 -2px 0 #4a0a12);
+  1356→  transition: transform 0.12s ease, filter 0.12s ease;
+  1357→}
+  1358→.cap-btn-danger:hover { filter: brightness(1.07) drop-shadow(0 6px 16px rgba(192, 24, 43, 0.45)); transform: translateY(-1px); }
+  1359→.cap-btn-danger:active { transform: translateY(2px); }
+  1360→.cap-btn-success {
+  1361→  background: linear-gradient(180deg, #3ecb6e 0%, #21a44a 55%, #178a3a 100%);
+  1362→  color: #fff;
+  1363→  text-shadow: 1px 1px 0 rgba(6, 40, 18, 0.45);
+  1364→  font-family: var(--font-heading-digi), var(--font-sans-prod), sans-serif;
+  1365→  font-weight: 800;
+  1366→  letter-spacing: 0.02em;
+  1367→  clip-path: polygon(10px 0, 100% 0, 100% calc(100% - 10px), calc(100% - 10px) 100%, 0 100%, 0 10px);
+  1368→  filter: drop-shadow(2px 0 0 #0d3b1e) drop-shadow(-2px 0 0 #0d3b1e) drop-shadow(0 2px 0 #0d3b1e) drop-shadow(0 -2px 0 #0d3b1e);
+  1369→  transition: transform 0.12s ease, filter 0.12s ease;
+  1370→}
+  1371→.cap-btn-success:hover { filter: brightness(1.06) drop-shadow(0 6px 16px rgba(33, 164, 74, 0.4)); transform: translateY(-1px); }
+  1372→.cap-btn-success:active { transform: translateY(2px); }
+  1373→
+  1374→/* ---------- D11 · Chips com micro-interação ---------- */
+  1375→.cap-chip { transition: transform 0.16s ease, filter 0.16s ease; }
+  1376→@media (hover: hover) {
+  1377→  .cap-chip:hover { transform: translateY(-1px); filter: brightness(1.03); }
+  1378→}
+  1379→
+  1380→/* ---------- D12 · Ticker / letreiro contínuo ---------- */
+  1381→.cap-ticker {
+  1382→  overflow: hidden;
+  1383→  -webkit-mask-image: linear-gradient(90deg, transparent, #000 6%, #000 94%, transparent);
+  1384→  mask-image: linear-gradient(90deg, transparent, #000 6%, #000 94%, transparent);
+  1385→}
+  1386→.cap-ticker-track {
+  1387→  display: inline-flex;
+  1388→  gap: 3.5rem;
+  1389→  white-space: nowrap;
+  1390→  animation: cap-ticker 26s linear infinite;
+  1391→  will-change: transform;
+  1392→}
+  1393→@keyframes cap-ticker {
+  1394→  from { transform: translateX(0); }
+  1395→  to { transform: translateX(-50%); }
+  1396→}
+  1397→
+  1398→/* ---------- D13 · Barra de XP / progresso com brilho ---------- */
+  1399→.cap-xpbar {
+  1400→  position: relative;
+  1401→  overflow: hidden;
+  1402→  border-radius: 999px;
+  1403→  background: #dbe9fa;
+  1404→  box-shadow: inset 0 2px 5px rgba(16, 49, 92, 0.22);
+  1405→}
+  1406→.cap-xpbar > i {
+  1407→  display: block;
+  1408→  height: 100%;
+  1409→  border-radius: 999px;
+  1410→  background: linear-gradient(90deg, #21a44a, #5fd487 55%, #ffb24d);
+  1411→  background-size: 200% 100%;
+  1412→  animation: cap-xp 2.6s ease-in-out infinite;
+  1413→  transition: width 0.6s cubic-bezier(0.22, 1, 0.36, 1);
+  1414→}
+  1415→@keyframes cap-xp {
+  1416→  0%, 100% { background-position: 0% 0; }
+  1417→  50% { background-position: 100% 0; }
+  1418→}
+  1419→
+  1420→/* ---------- D14 · Borda "hairline" premium ---------- */
+  1421→.cap-hairline { box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.65), 0 0 0 1px rgba(185, 212, 240, 0.65); }
+  1422→
+  1423→/* ---------- D15 · Máscara de fade para carrosséis de abas ---------- */
+  1424→.cap-fade-x {
+  1425→  -webkit-mask-image: linear-gradient(90deg, transparent, #000 3%, #000 97%, transparent);
+  1426→  mask-image: linear-gradient(90deg, transparent, #000 3%, #000 97%, transparent);
+  1427→}
+  1428→
+  1429→/* ---------- D16 · Heading com marca de seção ---------- */
+  1430→.cap-eyebrow {
+  1431→  display: inline-flex;
+  1432→  align-items: center;
+  1433→  gap: 0.5rem;
+  1434→  font-family: var(--font-mono-prod), monospace;
+  1435→  font-size: 0.7rem;
+  1436→  font-weight: 800;
+  1437→  letter-spacing: 0.22em;
+  1438→  text-transform: uppercase;
+  1439→  color: var(--cap-cyan);
+  1440→}
+  1441→.cap-eyebrow::before {
+  1442→  content: '';
+  1443→  width: 22px;
+  1444→  height: 2px;
+  1445→  background: linear-gradient(90deg, var(--cap-orange), transparent);
+  1446→}
+  1447→
+  1448→/* ---------- D17 · Grade responsiva de painéis ---------- */
+  1449→.cap-auto-grid { display: grid; gap: 14px; grid-template-columns: repeat(auto-fit, minmax(min(240px, 100%), 1fr)); }
+  1450→
+  1451→/* ---------- D18 · Link com seta que desliza ---------- */
+  1452→.cap-link-arrow { display: inline-flex; align-items: center; gap: 6px; transition: gap 0.18s ease, color 0.18s ease; }
+  1453→.cap-link-arrow:hover { gap: 10px; color: var(--cap-cyan); }
+  1454→
+  1455→/* ---------- D19 · Aurora surreal (fundo vivo) ---------- */
+  1456→.cap-aurora {
+  1457→  position: relative;
+  1458→  overflow: hidden;
+  1459→}
+  1460→.cap-aurora::before {
+  1461→  content: '';
+  1462→  position: absolute;
+  1463→  inset: -30%;
+  1464→  background:
+  1465→    conic-gradient(from 220deg at 30% 20%, rgba(139, 92, 246, 0.16), transparent 30%),
+  1466→    conic-gradient(from 40deg at 70% 30%, rgba(47, 187, 208, 0.14), transparent 32%),
+  1467→    conic-gradient(from 130deg at 55% 75%, rgba(245, 146, 11, 0.12), transparent 34%),
+  1468→    conic-gradient(from 300deg at 20% 70%, rgba(33, 164, 74, 0.1), transparent 30%);
+  1469→  filter: blur(34px);
+  1470→  animation: cap-aurora 18s linear infinite;
+  1471→  pointer-events: none;
+  1472→}
+  1473→@keyframes cap-aurora {
+  1474→  to { transform: rotate(360deg); }
+  1475→}
+  1476→
+  1477→/* ---------- D20 · Vinheta cinematográfica ---------- */
+  1478→.cap-vignette::after {
+  1479→  content: '';
+  1480→  position: absolute;
+  1481→  inset: 0;
+  1482→  pointer-events: none;
+  1483→  background: radial-gradient(ellipse at center, transparent 58%, rgba(6, 14, 28, 0.42) 100%);
+  1484→}
+  1485→
+  1486→/* ══════════ SURREAL KIT — 10 toques fora da realidade ══════════ */
+  1487→
+  1488→/* S1 · CRT retrô (scanlines + vinheta + leve curvatura de cor) */
+  1489→.cap-crt { position: relative; }
+  1490→.cap-crt::before {
+  1491→  content: '';
+  1492→  position: fixed;
+  1493→  inset: 0;
+  1494→  z-index: 90;
+  1495→  pointer-events: none;
+  1496→  background:
+  1497→    repeating-linear-gradient(0deg, rgba(6, 14, 28, 0.11) 0 1px, transparent 1px 3px),
+  1498→    radial-gradient(ellipse at center, transparent 60%, rgba(4, 10, 22, 0.5) 100%);
+  1499→  mix-blend-mode: multiply;
+  1500→}
+  1501→.cap-crt::after {
+  1502→  content: '';
+  1503→  position: fixed;
+  1504→  inset: 0;
+  1505→  z-index: 90;
+  1506→  pointer-events: none;
+  1507→  background: linear-gradient(180deg, rgba(124, 182, 236, 0.05), transparent 12%, transparent 88%, rgba(124, 182, 236, 0.07));
+  1508→  animation: cap-crt-roll 7s linear infinite;
+  1509→}
+  1510→@keyframes cap-crt-roll {
+  1511→  from { transform: translateY(-100%); }
+  1512→  to { transform: translateY(100%); }
+  1513→}
+  1514→
+  1515→/* S2 · Glitch RGB ocasional no logo */
+  1516→.cap-glitch { position: relative; }
+  1517→.cap-glitch::before,
+  1518→.cap-glitch::after {
+  1519→  content: attr(data-text);
+  1520→  position: absolute;
+  1521→  inset: 0;
+  1522→  opacity: 0;
+  1523→  pointer-events: none;
+  1524→}
+  1525→.cap-glitch::before { color: rgba(255, 47, 82, 0.75); animation: cap-glitch-a 6s steps(1) infinite; }
+  1526→.cap-glitch::after { color: rgba(47, 214, 173, 0.7); animation: cap-glitch-b 6s steps(1) infinite; }
+  1527→@keyframes cap-glitch-a {
+  1528→  0%, 93%, 100% { opacity: 0; transform: none; clip-path: none; }
+  1529→  94% { opacity: 1; transform: translate(-2px, 1px); clip-path: inset(20% 0 55% 0); }
+  1530→  96% { opacity: 1; transform: translate(2px, -1px); clip-path: inset(60% 0 10% 0); }
+  1531→}
+  1532→@keyframes cap-glitch-b {
+  1533→  0%, 93.5%, 100% { opacity: 0; transform: none; clip-path: none; }
+  1534→  95% { opacity: 1; transform: translate(2px, 0); clip-path: inset(40% 0 30% 0); }
+  1535→  97% { opacity: 1; transform: translate(-2px, 1px); clip-path: inset(8% 0 70% 0); }
+  1536→}
+  1537→
+  1538→/* S3 · Modo festa (ciclo de matiz) */
+  1539→.cap-party { animation: cap-party 6s linear infinite; }
+  1540→@keyframes cap-party {
+  1541→  to { filter: hue-rotate(360deg); }
+  1542→}
+  1543→
+  1544→/* S4 · Neon (para easter eggs) */
+  1545→.cap-neon {
+  1546→  color: #7cfcd4;
+  1547→  text-shadow:
+  1548→    0 0 6px rgba(124, 252, 212, 0.9),
+  1549→    0 0 18px rgba(47, 214, 173, 0.75),
+  1550→    0 0 42px rgba(47, 214, 173, 0.45);
+  1551→}
+  1552→
+  1553→/* S5 · Chuva de matrix (canvas fica por conta do JS; máscara aqui) */
+  1554→.cap-matrix-canvas {
+  1555→  position: fixed;
+  1556→  inset: 0;
+  1557→  z-index: 95;
+  1558→  pointer-events: none;
+  1559→  opacity: 0.8;
+  1560→}
+  1561→
+  1562→/* S6 · Portal de estrelas (overlay de easter egg) */
+  1563→.cap-portal {
+  1564→  background: radial-gradient(ellipse at center, rgba(24, 10, 48, 0.2), rgba(4, 6, 20, 0.92) 72%);
+  1565→  animation: cap-portal-in 0.5s ease both;
+  1566→}
+  1567→@keyframes cap-portal-in {
+  1568→  from { opacity: 0; }
+  1569→  to { opacity: 1; }
+  1570→}
+  1571→.cap-portal-star {
+  1572→  position: absolute;
+  1573→  border-radius: 999px;
+  1574→  background: #fff;
+  1575→  box-shadow: 0 0 8px rgba(255, 255, 255, 0.9), 0 0 18px rgba(139, 92, 246, 0.7);
+  1576→  animation: cap-star-fly 2.6s linear infinite;
+  1577→}
+  1578→@keyframes cap-star-fly {
+  1579→  from { transform: translateZ(0) scale(0.4); opacity: 0; }
+  1580→  12% { opacity: 1; }
+  1581→  to { transform: translate(-50%, -50%) translate(var(--dx), var(--dy)) scale(1.6); opacity: 0; }
+  1582→}
+  1583→
+  1584→/* S7 · Flutuação surreal de mobília (modo sonho) — usado no 3D via refs */
+  1585→@keyframes cap-dream-float {
+  1586→  0%, 100% { transform: translateY(0); }
+  1587→  50% { transform: translateY(-0.09px); }
+  1588→}
+  1589→
+  1590→/* S8 · Sparkle do capivara fantasma */
+  1591→.cap-sparkle {
+  1592→  position: fixed;
+  1593→  z-index: 94;
+  1594→  pointer-events: none;
+  1595→  width: 10px;
+  1596→  height: 10px;
+  1597→  border-radius: 999px;
+  1598→  background: radial-gradient(circle, #ffe9b8, rgba(255, 176, 32, 0));
+  1599→  animation: cap-sparkle 1.1s ease-out forwards;
+  1600→}
+  1601→@keyframes cap-sparkle {
+  1602→  from { transform: scale(0.4) translateY(0); opacity: 1; }
+  1603→  to { transform: scale(1.5) translateY(-26px); opacity: 0; }
+  1604→}
+  1605→
+  1606→/* S9 · Balanço de cortina e brilho de sirene na UI do quarto */
+  1607→@keyframes stealth-sway {
+  1608→  0%, 100% { transform: rotate(0.5deg); }
+  1609→  50% { transform: rotate(-0.5deg); }
+  1610→}
+  1611→
+  1612→/* S10 · Texto "digitando" terminal */
+  1613→.cap-type-caret::after {
+  1614→  content: '▊';
+  1615→  margin-left: 2px;
+  1616→  animation: cap-blink 0.9s steps(2) infinite;
+  1617→}
+  1618→
+  1619→/* ---------- UX01 · Estados de foco visíveis em controles escuros ---------- */
+  1620→.dark-control:focus-visible,
+  1621→.dark-control:focus {
+  1622→  outline: 2px solid #7cb6ec !important;
+  1623→  outline-offset: 2px;
+  1624→}
+  1625→
+  1626→/* ---------- UX · Fullscreen do quarto (Sala Stealth) ---------- */
+  1627→[data-fs-scene]:fullscreen {
+  1628→  background: #0b1626;
+  1629→  display: flex;
+  1630→  flex-direction: column;
+  1631→  border-radius: 0;
+  1632→  border: none;
+  1633→}
+  1634→[data-fs-scene]:fullscreen .fs-stage {
+  1635→  flex: 1 1 auto !important;
+  1636→  height: auto !important;
+  1637→  min-height: 0 !important;
+  1638→}
+  1639→[data-fs-root]:fullscreen {
+  1640→  display: flex;
+  1641→  flex-direction: column;
+  1642→  overflow-y: auto;
+  1643→}
+  1644→[data-fs-root]:fullscreen > main,
+  1645→[data-fs-root]:fullscreen > header {
+  1646→  flex: 0 0 auto;
+  1647→}
+  1648→
+  1649→/* ---------- UX · Movimento respeitoso (prefers-reduced-motion) ---------- */
+  1650→@media (prefers-reduced-motion: reduce) {
+  1651→  html { scroll-behavior: auto; }
+  1652→  .cap-stagger > *,
+  1653→  .cap-fade-in,
+  1654→  .cap-ticker-track,
+  1655→  .cap-aurora::before,
+  1656→  .cap-xpbar > i,
+  1657→  .cap-pulse-ring::before,
+  1658→  .cap-glitch::before,
+  1659→  .cap-glitch::after,
+  1660→  .cap-portal-star,
+  1661→  .cap-sparkle,
+  1662→  .cap-skeleton::after,
+  1663→  .cap-crt::after {
+  1664→    animation: none !important;
+  1665→  }
+  1666→  .cap-card-hover:hover,
+  1667→  .cap-tab:hover,
+  1668→  .cap-btn-primary:hover,
+  1669→  .cap-btn-steel:hover,
+  1670→  .cap-btn-ghost:hover {
+  1671→    transform: none;
+  1672→  }
+  1673→}
+  1674→
+  1675→/* ---------- UX · Impressão executiva (relatório limpo) ---------- */
+  1676→@media print {
+  1677→  header, footer, .cap-nav-bar, .NotifyBell, .no-print, .no-print * {
+  1678→    display: none !important;
+  1679→  }
+  1680→  body { background: #fff !important; }
+  1681→  .cap-panel {
+  1682→    box-shadow: none !important;
+  1683→    border: 1px solid #94b8dd !important;
+  1684→    break-inside: avoid;
+  1685→  }
+  1686→  main { max-width: 100% !important; padding: 0 !important; }
+  1687→}
+  1688→
+  1689→/* ===== v2: menu organizado (sem sobreposição) + ajustes mobile ===== */
+  1690→.cap-nav-grid {
+  1691→  display: grid;
+  1692→  grid-template-columns: repeat(4, minmax(0, 1fr));
+  1693→  gap: 4px;
+  1694→  padding: 6px;
+  1695→  clip-path: none;
+  1696→  border: 2px solid var(--cap-border-strong);
+  1697→  border-radius: 14px;
+  1698→  filter: drop-shadow(0 6px 14px rgba(47, 127, 209, 0.2));
+  1699→}
+  1700→.cap-nav-grid .cap-tab {
+  1701→  min-width: 0;
+  1702→  min-height: 50px;
+  1703→  padding: 0.25rem 0.15rem;
+  1704→  font-size: 0.72rem;
+  1705→  line-height: 1.1;
+  1706→  text-align: center;
+  1707→  white-space: normal;
+  1708→  overflow: hidden;
+  1709→}
+  1710→.cap-tab-label { display: block; max-width: 100%; overflow-wrap: anywhere; }
+  1711→@media (min-width: 640px) {
+  1712→  .cap-nav-grid { grid-template-columns: repeat(6, minmax(86px, 1fr)); }
+  1713→  .cap-nav-grid .cap-tab { font-size: 0.85rem; min-height: 54px; }
+  1714→}
+  1715→@media (min-width: 1536px) {
+  1716→  .cap-nav-grid { grid-template-columns: repeat(12, minmax(84px, 1fr)); }
+  1717→}
+  1718→@media (max-width: 639px) {
+  1719→  html, body { overflow-x: hidden; }
+  1720→  header .cap-skew-plate { padding: 0.25rem 0.6rem; }
+  1721→  header .cap-skew-plate svg { width: 34px; height: 34px; }
+  1722→  .cap-panel { min-width: 0; }
+  1723→  main { overflow-x: clip; }
+  1724→}
+  1725→
+  1726→/* ===== v3: design geral + responsividade mobile ===== */
+  1727→:root { scroll-behavior: smooth; -webkit-tap-highlight-color: transparent; }
+  1728→body {
+  1729→  background-image:
+  1730→    radial-gradient(1200px 520px at 12% -8%, rgba(124, 182, 236, 0.28), transparent 60%),
+  1731→    radial-gradient(900px 480px at 100% 10%, rgba(139, 92, 246, 0.10), transparent 60%);
+  1732→  background-attachment: fixed;
+  1733→}
+  1734→.cap-panel { transition: box-shadow 0.25s ease, transform 0.25s ease, border-color 0.25s ease; }
+  1735→@media (hover: hover) {
+  1736→  .cap-panel:hover {
+  1737→    border-color: var(--cap-cyan);
+  1738→    box-shadow:
+  1739→      0 0 0 1px rgba(255, 255, 255, 0.9) inset,
+  1740→      0 0 26px rgba(47, 127, 209, 0.38),
+  1741→      0 18px 32px -22px rgba(16, 49, 92, 0.55);
+  1742→  }
+  1743→}
+  1744→.cap-btn-primary, .cap-btn-ghost, .cap-btn-steel { transition: transform 0.15s ease, filter 0.15s ease, box-shadow 0.2s ease; }
+  1745→.cap-btn-primary:active, .cap-btn-ghost:active, .cap-btn-steel:active { transform: translateY(1px) scale(0.98); }
+  1746→@media (hover: hover) {
+  1747→  .cap-btn-primary:hover { filter: brightness(1.08); box-shadow: 0 6px 18px rgba(245, 146, 11, 0.4); }
+  1748→}
+  1749→:focus-visible { outline: 3px solid var(--cap-cyan); outline-offset: 2px; border-radius: 6px; }
+  1750→.cap-heading { text-wrap: balance; }
+  1751→p, li { text-wrap: pretty; }
+  1752→img, svg, canvas, video { max-width: 100%; }
+  1753→canvas { touch-action: manipulation; }
+  1754→
+  1755→@media (max-width: 1023px) {
+  1756→  .cap-panel { border-radius: 12px; }
+  1757→  main h1, main h2 { overflow-wrap: anywhere; }
+  1758→  table { display: block; overflow-x: auto; max-width: 100%; }
+  1759→  pre { max-width: 100%; overflow-x: auto; }
+  1760→}
+  1761→@media (max-width: 639px) {
+  1762→  .cap-panel { padding-left: 0.75rem; padding-right: 0.75rem; }
+  1763→  button, a.cap-btn-primary, a.cap-btn-ghost, [role='tab'] { min-height: 40px; }
+  1764→  [role='dialog'] { max-width: 100vw; }
+  1765→  [data-radix-popper-content-wrapper] { max-width: 94vw; }
+  1766→  footer { padding-bottom: 5.5rem; }
+  1767→  .cap-nav-grid { margin-inline: auto; width: 100%; }
+  1768→}
+  1769→@supports (padding: max(0px)) {
+  1770→  footer { padding-bottom: max(1rem, env(safe-area-inset-bottom)); }
+  1771→}
+  1772→@media (prefers-reduced-motion: reduce) {
+  1773→  :root { scroll-behavior: auto; }
+  1774→}
+  1775→
+  1776→/* ════════════════════════════════════════════════════════════════════════════
+  1777→   v4 · DESIGN POLISH — refinamento global (scrollbars, brilhos, acentos)
+  1778→   ════════════════════════════════════════════════════════════════════════════ */
+  1779→
+  1780→/* ---------- P01 · Scrollbar global com identidade CAPYBER ---------- */
+  1781→* { scrollbar-width: thin; scrollbar-color: #9cc3ea transparent; }
+  1782→::-webkit-scrollbar { width: 10px; height: 10px; }
+  1783→::-webkit-scrollbar-track { background: rgba(228, 238, 251, 0.55); }
+  1784→::-webkit-scrollbar-thumb {
+  1785→  background: linear-gradient(180deg, #9cc3ea, #6f9fd0);
+  1786→  border-radius: 999px;
+  1787→  border: 2px solid transparent;
+  1788→  background-clip: padding-box;
+  1789→}
+  1790→::-webkit-scrollbar-thumb:hover { background: #5d92c8; background-clip: padding-box; }
+  1791→::-webkit-scrollbar-corner { background: transparent; }
+  1792→
+  1793→/* ---------- P02 · Inputs com foco radiante (anel laranja da marca) ---------- */
+  1794→.cap-input:focus {
+  1795→  border-color: var(--cap-orange) !important;
+  1796→  box-shadow:
+  1797→    0 0 0 3px rgba(245, 146, 11, 0.16),
+  1798→    0 0 16px rgba(245, 146, 11, 0.28);
+  1799→}
+  1800→
+  1801→/* ---------- P03 · Shine sweep nos botões (passo de luz ao hover) ---------- */
+  1802→.cap-btn-primary, .cap-btn-steel, .cap-btn-danger, .cap-btn-success { position: relative; }
+  1803→.cap-btn-primary::after, .cap-btn-steel::after, .cap-btn-danger::after, .cap-btn-success::after {
+  1804→  content: '';
+  1805→  position: absolute;
+  1806→  top: -25%;
+  1807→  bottom: -25%;
+  1808→  left: -70%;
+  1809→  width: 42%;
+  1810→  background: linear-gradient(100deg, transparent, rgba(255, 255, 255, 0.5), transparent);
+  1811→  transform: skewX(-16deg);
+  1812→  pointer-events: none;
+  1813→  transition: left 0.55s cubic-bezier(0.22, 1, 0.36, 1);
+  1814→}
+  1815→@media (hover: hover) {
+  1816→  .cap-btn-primary:hover::after, .cap-btn-steel:hover::after,
+  1817→  .cap-btn-danger:hover::after, .cap-btn-success:hover::after { left: 128%; }
+  1818→}
+  1819→
+  1820→/* ---------- P04 · Aba ativa com vidro interno mais nobre ---------- */
+  1821→.cap-tab[data-state='active'] {
+  1822→  box-shadow:
+  1823→    0 0 0 2px rgba(93, 155, 216, 0.55),
+  1824→    0 4px 14px rgba(47, 127, 209, 0.35),
+  1825→    inset 0 1px 0 rgba(255, 255, 255, 0.85);
+  1826→}
+  1827→
+  1828→/* ---------- P05 · Linha de acento do header/footer (gradiente da marca) ---------- */
+  1829→.cap-header-accent {
+  1830→  position: absolute;
+  1831→  left: 0;
+  1832→  right: 0;
+  1833→  bottom: -2px;
+  1834→  height: 2px;
+  1835→  background: linear-gradient(
+  1836→    90deg,
+  1837→    transparent 0%,
+  1838→    rgba(245, 146, 11, 0.7) 22%,
+  1839→    rgba(47, 127, 209, 0.7) 60%,
+  1840→    transparent 100%
+  1841→  );
+  1842→  pointer-events: none;
+  1843→}
+  1844→
+  1845→/* ---------- P06 · DEFCON quente (pulse quando o nível sobe) ---------- */
+  1846→.cap-defcon-hot { animation: cap-defcon-pulse 1.5s ease-in-out infinite; }
+  1847→@keyframes cap-defcon-pulse {
+  1848→  0%, 100% { box-shadow: 0 0 0 0 rgba(192, 24, 43, 0.32); }
+  1849→  50% { box-shadow: 0 0 16px 3px rgba(192, 24, 43, 0.4); }
+  1850→}
+  1851→
+  1852→/* ---------- P07 · Nav mobile: 3 colunas largas + quebra só entre palavras ---------- */
+  1853→@media (max-width: 639px) {
+  1854→  .cap-nav-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 5px; }
+  1855→  .cap-nav-grid .cap-tab { font-size: 0.78rem; min-height: 52px; }
+  1856→  .cap-tab-label {
+  1857→    overflow-wrap: normal;
+  1858→    word-break: keep-all;
+  1859→    hyphens: manual;
+  1860→    line-height: 1.15;
+  1861→  }
+  1862→}
+  1863→
+  1864→/* ---------- P08 · Respeito total a quem evita movimento ---------- */
+  1865→@media (prefers-reduced-motion: reduce) {
+  1866→  .cap-btn-primary::after, .cap-btn-steel::after,
+  1867→  .cap-btn-danger::after, .cap-btn-success::after { display: none; }
+  1868→  .cap-defcon-hot { animation: none; }
+  1869→}
+  1870→
+  1871→/* ═════════════════ LEGADO · montagem de carreira (cine) ═════════════════ */
+  1872→
+  1873→/* palco do overlay — céu de comando escuro com grid sutil */
+  1874→.capy-montage {
+  1875→  background:
+  1876→    radial-gradient(1200px 500px at 50% -10%, rgba(47, 127, 209, 0.16), transparent 60%),
+  1877→    radial-gradient(900px 420px at 85% 110%, rgba(245, 146, 11, 0.1), transparent 60%),
+  1878→    linear-gradient(#040a14, #081120 55%, #040a14);
+  1879→  color: #e8f2ff;
+  1880→}
+  1881→.capy-montage::before {
+  1882→  content: '';
+  1883→  position: fixed;
+  1884→  inset: 0;
+  1885→  pointer-events: none;
+  1886→  background-image:
+  1887→    linear-gradient(rgba(47, 127, 209, 0.05) 1px, transparent 1px),
+  1888→    linear-gradient(90deg, rgba(47, 127, 209, 0.05) 1px, transparent 1px);
+  1889→  background-size: 34px 34px;
+  1890→}
+  1891→
+  1892→/* caret do boot */
+  1893→.capy-caret { animation: capy-caret 0.85s steps(2, start) infinite; }
+  1894→@keyframes capy-caret { 0%, 100% { opacity: 1; } 50% { opacity: 0; } }
+  1895→
+  1896→/* linhas do boot surgem suaves */
+  1897→.capy-fade-line { animation: capy-fade-line 0.5s ease both; }
+  1898→@keyframes capy-fade-line { from { opacity: 0; transform: translateX(-6px); } to { opacity: 1; transform: none; } }
+  1899→
+  1900→/* waveform do podcast */
+  1901→.capy-wave { animation: capy-wave 1.05s ease-in-out infinite alternate; transform-origin: bottom; }
+  1902→@keyframes capy-wave {
+  1903→  from { transform: scaleY(0.35); }
+  1904→  to { transform: scaleY(1); }
+  1905→}
+  1906→
+  1907→/* raios girando atrás do troféu */
+  1908→.capy-rays {
+  1909→  background: conic-gradient(
+  1910→    from 0deg,
+  1911→    rgba(255, 180, 40, 0.32) 0deg 12deg, transparent 12deg 30deg,
+  1912→    rgba(255, 180, 40, 0.32) 30deg 42deg, transparent 42deg 60deg,
+  1913→    rgba(255, 180, 40, 0.32) 60deg 72deg, transparent 72deg 90deg,
+  1914→    rgba(255, 180, 40, 0.32) 90deg 102deg, transparent 102deg 120deg,
+  1915→    rgba(255, 180, 40, 0.32) 120deg 132deg, transparent 132deg 150deg,
+  1916→    rgba(255, 180, 40, 0.32) 150deg 162deg, transparent 162deg 180deg,
+  1917→    rgba(255, 180, 40, 0.32) 180deg 192deg, transparent 192deg 210deg,
+  1918→    rgba(255, 180, 40, 0.32) 210deg 222deg, transparent 222deg 240deg,
+  1919→    rgba(255, 180, 40, 0.32) 240deg 252deg, transparent 252deg 270deg,
+  1920→    rgba(255, 180, 40, 0.32) 270deg 282deg, transparent 282deg 300deg,
+  1921→    rgba(255, 180, 40, 0.32) 300deg 312deg, transparent 312deg 330deg,
+  1922→    rgba(255, 180, 40, 0.32) 330deg 342deg, transparent 342deg 360deg
+  1923→  );
+  1924→  animation: capy-rays 9s linear infinite;
+  1925→}
+  1926→@keyframes capy-rays { to { transform: rotate(360deg); } }
+  1927→
+  1928→/* confete caindo */
+  1929→.capy-confetti { top: -3%; animation: capy-confetti linear infinite; }
+  1930→@keyframes capy-confetti {
+  1931→  to { transform: translateY(115vh) rotate(720deg); opacity: 0.9; }
+  1932→}
+  1933→
+  1934→/* arcos de ataque no mapa APT */
+  1935→.capy-dash { animation: capy-dash 1.6s linear infinite; }
+  1936→@keyframes capy-dash {
+  1937→  to { stroke-dashoffset: -8.8; }
+  1938→}
+  1939→
+  1940→/* respeito a quem evita movimento nas cenas do Legado */
+  1941→@media (prefers-reduced-motion: reduce) {
+  1942→  .capy-wave, .capy-rays, .capy-confetti, .capy-dash { animation: none; }
+  1943→}
+  1944→

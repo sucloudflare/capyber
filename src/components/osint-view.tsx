@@ -5,11 +5,12 @@
 // em tempo real: nós nascem perto da entidade que os originou, com
 // pulsos de dados percorrendo as conexões. Inspector completo (tabela/JSON
 // sem truncamento), tela cheia, zoom de câmera e layout responsivo
-// (rail de módulos + grafo + inspector; no mobile: busca fixa, abas e
+// (rail de módulos + grafo + inspector; no mobile: abas e
 // inspector em bottom sheet).
 
 import dynamic from 'next/dynamic'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { createPortal } from 'react-dom'
 import { markLegacy } from '@/lib/legacy'
 import {
   BadgeCheck,
@@ -384,6 +385,8 @@ interface GraphStageProps {
   scanning: boolean
   targetInfo: { kind: string; value: string } | null
   legend: { type: OsintType; count: number }[]
+  /** avisado quando um novo canvas monta → o pai reidrata os nós já descobertos */
+  onCanvasReady?: () => void
   className?: string
 }
 
@@ -395,6 +398,7 @@ function GraphStage({
   scanning,
   targetInfo,
   legend,
+  onCanvasReady,
   className,
 }: GraphStageProps): React.ReactElement {
   return (
@@ -406,7 +410,7 @@ function GraphStage({
       style={{ background: 'radial-gradient(ellipse at 50% 35%, #0d2240 0%, #081726 55%, #050e1a 100%)' }}
     >
       <Safe3DBoundary title="Mapa OSINT">
-        <OsintCanvas apiRef={apiRef} selectedId={selectedId} onSelect={onSelect} />
+        <OsintCanvas apiRef={apiRef} selectedId={selectedId} onSelect={onSelect} onReady={onCanvasReady} />
       </Safe3DBoundary>
 
       {/* overlay: alvo ativo */}
@@ -732,17 +736,21 @@ export function OsintView() {
   const [railOpen, setRailOpen] = useState(true)
   const isMobile = useMediaQuery('(max-width: 1023px)')
 
-  // tela cheia (nativa, fallback webkit e CSS fixo)
+  // tela cheia (nativa, fallback webkit e CSS fixo via PORTAL no body)
   const [nativeFs, setNativeFs] = useState(false)
   const [cssFs, setCssFs] = useState(false)
   const [fsPanelOpen, setFsPanelOpen] = useState(true)
   const fsActive = nativeFs || cssFs
 
+  // cada vez que um novo canvas 3D monta (ex.: entrar/sair da tela cheia),
+  // o pai REIDATA o grafo com tudo o que já foi descoberto — sem perder nós
+  const [canvasTick, setCanvasTick] = useState(0)
+  const handleCanvasReady = useCallback(() => setCanvasTick((t) => t + 1), [])
+
   const apiRef = useRef<Osint3DApi | null>(null)
   const abortRef = useRef<AbortController | null>(null)
   const containerRef = useRef<HTMLDivElement>(null)
   const searchRef = useRef<HTMLInputElement>(null)
-  const [stickyTop, setStickyTop] = useState(0)
 
   const kind = guessTargetKind(input)
   const selected = selectedId ? nodes.get(selectedId) ?? null : null
@@ -763,6 +771,27 @@ export function OsintView() {
       document.removeEventListener('webkitfullscreenchange', sync)
     }
   }, [])
+
+  /* ---- reidrata o canvas recém-montado com nós/arestas já descobertos ---- */
+  useEffect(() => {
+    if (canvasTick === 0) return // primeira montagem: grafo começa vazio mesmo
+    const api = apiRef.current
+    if (!api || nodes.size === 0) return
+    for (const n of nodes.values()) api.addNode(n)
+    for (const e of edges) api.addEdge(e)
+    // roda APENAS quando um novo canvas monta (addNode/addEdge já deduplicam)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [canvasTick])
+
+  /* ---- trava o scroll do body durante a tela cheia CSS (fallback) ---- */
+  useEffect(() => {
+    if (!cssFs) return
+    const prev = document.body.style.overflow
+    document.body.style.overflow = 'hidden'
+    return () => {
+      document.body.style.overflow = prev
+    }
+  }, [cssFs])
 
   /* ---- ESC fecha o modo CSS (fallback); nativo já sai sozinho ---- */
   useEffect(() => {
@@ -787,17 +816,6 @@ export function OsintView() {
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
   }, [])
-
-  /* ---- offset da barra de busca fixa no mobile (abaixo do header do app) ---- */
-  useEffect(() => {
-    if (fsActive) return
-    const header = document.querySelector('header')
-    if (!header) return
-    const update = (): void => setStickyTop(header.getBoundingClientRect().bottom)
-    update()
-    window.addEventListener('resize', update)
-    return () => window.removeEventListener('resize', update)
-  }, [fsActive])
 
   /* ---- ao selecionar na tela cheia, abre o painel flutuante ---- */
   useEffect(() => {
@@ -958,34 +976,98 @@ export function OsintView() {
     toast({ title: 'Relatório exportado', description: 'O arquivo JSON com a varredura completa foi baixado.' })
   }, [edges, nodes, summary, targetInfo, toast])
 
-  /* ---- alternar tela cheia: nativa → webkit → CSS fixo ---- */
+  /* ---- alternar tela cheia: nativa → webkit → CSS fixo (portal no body) ---- */
+  // Regra de ouro: o botão SEMPRE produz um resultado visível. Ambientes como
+  // iframes de preview sem allowfullscreen REJEITAM a API padrão e, pior, o
+  // Chrome ainda expõe webkitRequestFullscreen que falha EM SILÊNCIO (apenas
+  // dispara o evento fullscreenerror). Por isso: ouvimos os eventos de erro
+  // e usamos um watchdog de 400ms — se o documento não entrou em tela cheia,
+  // o fallback CSS (portal fixo no body) assume imediatamente.
   const toggleFullscreen = useCallback(() => {
-    const el = containerRef.current as FsElement | null
-    if (!el) return
+    // fallback CSS ativo? SAIR do modo CSS — antes o botão tentava entrar de novo
+    if (cssFs) {
+      setCssFs(false)
+      return
+    }
     if (fsElementNow()) {
       const d = document as FsDocument
       if (typeof d.exitFullscreen === 'function') {
-        void d.exitFullscreen().catch(() => setNativeFs(false))
+        void d.exitFullscreen().catch(() => undefined)
       } else if (typeof d.webkitExitFullscreen === 'function') {
-        d.webkitExitFullscreen()
-      } else {
-        setNativeFs(false)
+        void d.webkitExitFullscreen()
       }
       return
     }
     setFsPanelOpen(true)
-    if (typeof el.requestFullscreen === 'function') {
-      el.requestFullscreen().catch(() => setCssFs(true))
-    } else if (typeof el.webkitRequestFullscreen === 'function') {
-      try {
-        void el.webkitRequestFullscreen()
-      } catch {
-        setCssFs(true)
-      }
-    } else {
+    const el = containerRef.current as FsElement | null
+    if (!el) {
       setCssFs(true)
+      return
     }
-  }, [])
+
+    // iframe de preview sem permissão (fullscreenEnabled=false): nenhuma API
+    // nativa vai funcionar — entra direto no portal sem esperar erros.
+    if (document.fullscreenEnabled === false) {
+      setCssFs(true)
+      return
+    }
+
+    let watchdog: ReturnType<typeof setTimeout> | null = null
+    let nativeWorked = false
+    const onFsChange = (): void => {
+      if (fsElementNow()) nativeWorked = true
+    }
+    const cleanup = (): void => {
+      if (watchdog) {
+        clearTimeout(watchdog)
+        watchdog = null
+      }
+      document.removeEventListener('fullscreenchange', onFsChange)
+      document.removeEventListener('webkitfullscreenchange', onFsChange)
+      document.removeEventListener('fullscreenerror', fallbackToPortal)
+      document.removeEventListener('webkitfullscreenerror', fallbackToPortal)
+    }
+    const fallbackToPortal = (): void => {
+      cleanup()
+      // só assume o portal se a tela cheia nativa NÃO estiver ativa
+      if (!fsElementNow()) setCssFs(true)
+    }
+    const armWatchdog = (): void => {
+      if (watchdog) clearTimeout(watchdog)
+      watchdog = setTimeout(() => {
+        watchdog = null
+        // nativeWorked evita abrir o portal se o usuário saiu da tela cheia
+        // nativa em <400ms (ESC rápido) — nesse caso é saída, não falha.
+        if (!fsElementNow() && !nativeWorked) setCssFs(true)
+      }, 400)
+    }
+    document.addEventListener('fullscreenchange', onFsChange)
+    document.addEventListener('webkitfullscreenchange', onFsChange)
+    document.addEventListener('fullscreenerror', fallbackToPortal)
+    document.addEventListener('webkitfullscreenerror', fallbackToPortal)
+
+    const tryWebkit = (): void => {
+      if (typeof el.webkitRequestFullscreen !== 'function') {
+        fallbackToPortal()
+        return
+      }
+      try {
+        const p = el.webkitRequestFullscreen() as Promise<void> | undefined
+        if (p && typeof p.catch === 'function') p.catch(fallbackToPortal)
+        armWatchdog() // se em 400ms nada aconteceu, o portal assume
+      } catch {
+        fallbackToPortal()
+      }
+    }
+    // 1) API padrão (rejeita em iframe sem allowfullscreen → tenta webkit → portal)
+    if (typeof el.requestFullscreen === 'function') {
+      el.requestFullscreen({ navigationUI: 'hide' }).catch(fallbackToPortal)
+      armWatchdog() // cobre promessas que resolvem tarde / nunca resolvem
+      return
+    }
+    // 2) prefixo webkit (Safari antigo/iPadOS)
+    tryWebkit()
+  }, [cssFs])
 
   const grouped = useMemo(() => {
     const groups = new Map<OsintType, OsintNode[]>()
@@ -1010,12 +1092,8 @@ export function OsintView() {
 
   /* ============ TELA CHEIA ============ */
   if (fsActive) {
-    return (
-      <div
-        ref={containerRef}
-        className="fixed inset-0 z-[80] flex flex-col overflow-hidden bg-[#081726]"
-        aria-label="Mapa OSINT em tela cheia"
-      >
+    const chrome = (
+      <>
         {/* barra mínima: sair, contadores, nó selecionado */}
         <header className="flex flex-wrap items-center gap-2 border-b-2 border-[#12314f] bg-[#081726] px-3 py-2 sm:px-4">
           <Radar className="h-5 w-5 shrink-0 text-[#37c0fb]" aria-hidden />
@@ -1070,6 +1148,7 @@ export function OsintView() {
             scanning={scanning}
             targetInfo={targetInfo}
             legend={legend}
+            onCanvasReady={handleCanvasReady}
             className="h-auto min-h-0 flex-1 rounded-none border-0 lg:h-auto xl:h-auto"
           />
           {selected && fsPanelOpen && (
@@ -1096,7 +1175,41 @@ export function OsintView() {
             </div>
           )}
         </div>
-      </div>
+      </>
+    )
+
+    // TELA CHEIA NATIVA: o próprio elemento expandido pelo navegador hospeda a UI.
+    if (nativeFs) {
+      return (
+        <div
+          ref={containerRef}
+          className="fixed inset-0 z-[110] flex flex-col overflow-hidden bg-[#081726]"
+          aria-label="Mapa OSINT em tela cheia"
+        >
+          {chrome}
+        </div>
+      )
+    }
+
+    // FALLBACK CSS (iframe sem allowfullscreen, iPhone etc.): PORTAL direto no
+    // <body> — escapa dos ancestrais com filter/transform (ex.: .cap-view-enter)
+    // que viram "containing block" e prendem o position:fixed dentro do conteúdo.
+    if (typeof document === 'undefined') return null
+    return (
+      <>
+        <div ref={containerRef} className="hidden" aria-hidden="true" />
+        {createPortal(
+          <div
+            className="fixed inset-0 z-[110] flex h-[100dvh] max-h-[100dvh] flex-col overflow-hidden bg-[#081726]"
+            role="dialog"
+            aria-modal="true"
+            aria-label="Mapa OSINT em tela cheia"
+          >
+            {chrome}
+          </div>,
+          document.body,
+        )}
+      </>
     )
   }
 
@@ -1104,10 +1217,12 @@ export function OsintView() {
   return (
     <div ref={containerRef} className="space-y-4">
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-[270px_minmax(0,1fr)_340px] xl:grid-cols-[290px_minmax(0,1fr)_360px] lg:items-start">
-        {/* ===== busca (fixa no topo do mobile, primeiro bloco do rail no desktop) ===== */}
+        {/* ===== busca (primeiro bloco do rail no desktop; topo do fluxo no mobile) =====
+             NUNCA usar top/position aqui: .cap-panel é position:relative e um top
+             inline deslocaria o painel sobre o rail de módulos (botões ficam
+             inclicáveis). O painel flui normalmente com a página. */}
         <section
           className="cap-panel p-4 lg:col-start-1 lg:row-start-1"
-          style={{ top: `${stickyTop}px` }}
           aria-label="Buscar alvo OSINT"
         >
           <div className="flex items-center gap-2">
@@ -1296,6 +1411,7 @@ export function OsintView() {
             scanning={scanning}
             targetInfo={targetInfo}
             legend={legend}
+            onCanvasReady={handleCanvasReady}
           />
 
           <p className="mt-2 text-[0.85rem] text-[var(--cap-faint)]">

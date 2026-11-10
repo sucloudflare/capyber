@@ -2,7 +2,7 @@
 
 // CAPYBER — visão PROJETO: herói, globo, adversários, blindagem e postura do dispositivo.
 
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState, type CSSProperties } from 'react'
 import dynamic from 'next/dynamic'
 import { Button } from '@/components/ui/button'
 import {
@@ -51,6 +51,20 @@ const CAMADAS = [
   { icon: ClipboardList, label: 'Plano de 40 pontos' },
   { icon: Gamepad2, label: 'Experiência que engaja' },
 ]
+
+// Acento visual por camada (apenas apresentação)
+const CAMADA_ACCENTS = ['#2569b8', '#21a44a', '#f5920b', '#8b5cf6', '#10315c', '#e07f0a']
+
+// Chips de prova do herói (apenas apresentação)
+const HERO_CHIPS: { label: string; dot: string }[] = [
+  { label: '8 cenários MITRE', dot: '#c0182b' },
+  { label: '40 medidas', dot: '#f5920b' },
+  { label: '7 fases de ataque', dot: '#2569b8' },
+  { label: '100% defensivo', dot: '#21a44a' },
+]
+
+// Ponto de estado por adversário (apenas apresentação)
+const ADV_DOTS = ['#c0182b', '#c0182b', '#c0182b', '#f5920b', '#8b5cf6']
 
 const PERIGO = [
   { n: 'US$ 1,5 bi', t: 'Bybit · 2025', seed: 0 },
@@ -116,7 +130,7 @@ function SideNav({ view }: { view: View }) {
           className="cap-side-item flex items-center gap-2.5 px-4 py-3 text-left"
           aria-current={view === n.id ? 'page' : undefined}
         >
-          <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-[#dcebfd] text-[var(--cap-cyan)]">
+          <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-gradient-to-b from-[#eaf4ff] to-[#cfe4fb] text-[var(--cap-cyan)] shadow-[inset_0_1px_0_rgba(255,255,255,0.9)]">
             <n.icon className="h-5 w-5" aria-hidden />
           </span>
           <span className="font-heading text-base font-extrabold text-[var(--cap-bright)]">{n.label}</span>
@@ -128,9 +142,10 @@ function SideNav({ view }: { view: View }) {
 
 function HeroPanel() {
   return (
-    <section className="cap-panel cap-fade-in area-hero flex flex-col justify-center p-6 lg:p-7" aria-label="Apresentação do CAPYBER">
-      <h1 className="font-heading text-2xl font-extrabold leading-snug text-[var(--cap-bright)] lg:text-[1.65rem]">
-        O CAPYBER <span className="cap-gradient-text">protege seus endpoints.</span>
+    <section className="cap-panel cap-view-enter area-hero flex flex-col justify-center p-6 lg:p-7" aria-label="Apresentação do CAPYBER">
+      <span className="cap-eyebrow">Defesa de endpoints · Brasil</span>
+      <h1 className="font-heading mt-2 text-2xl font-extrabold leading-snug text-[var(--cap-bright)] lg:text-[1.65rem]">
+        O CAPYBER <span className="cap-hero-title">protege seus endpoints.</span>
       </h1>
       <p className="font-heading mt-1 text-xl font-extrabold leading-snug text-[var(--cap-orange)] lg:text-[1.45rem]">
         Não blindamos apenas o perímetro; blindamos o dispositivo.
@@ -140,8 +155,16 @@ function HeroPanel() {
         (China, Coreia do Norte, Rússia), hacktivistas e ameaças internas — sem depender de sorte
         nem de perímetro de rede.
       </p>
+      <div className="cap-stagger mt-4 flex flex-wrap items-center gap-2">
+        {HERO_CHIPS.map((chip) => (
+          <span key={chip.label} className="cap-badge-soft" style={{ '--badge-dot': chip.dot } as CSSProperties}>
+            <i aria-hidden />
+            {chip.label}
+          </span>
+        ))}
+      </div>
       <div className="mt-5 flex flex-wrap items-center gap-2.5">
-        <a href="#comando" className="cap-btn-primary inline-flex h-auto items-center px-3 py-2 text-[0.95rem]">
+        <a href="#comando" className="cap-btn-primary inline-flex min-h-[44px] items-center px-3.5 py-2 text-[0.95rem]">
           <span className="mr-1.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-white/95">
             <Shield className="h-4 w-4 text-[var(--cap-orange-deep)]" aria-hidden />
           </span>
@@ -153,7 +176,7 @@ function HeroPanel() {
         </a>
         <a
           href="#trilha"
-          className="cap-btn-ghost inline-flex h-auto items-center px-3 py-2.5 text-[0.95rem]"
+          className="cap-btn-ghost inline-flex min-h-[44px] items-center px-4 py-3 text-[0.95rem]"
         >
           <Gamepad2 className="mr-1.5 h-4 w-4 text-[#1d5fae]" aria-hidden />
           Treinar contra eng. social
@@ -171,11 +194,23 @@ function StatChip({ icon: Icon, color, value, label }: {
 }) {
   return (
     <div className="cap-chip flex items-center gap-2.5 px-3 py-2.5">
-      <span className="flex h-8 w-8 shrink-0 items-center justify-center" style={{ color }}>
-        <Icon className="h-7 w-7" aria-hidden />
+      <span
+        className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg"
+        style={{ color, background: `${color}12` }}
+      >
+        <Icon className="h-6 w-6" aria-hidden />
       </span>
       <div className="min-w-0">
-        <div className="font-heading cap-num whitespace-nowrap text-lg font-extrabold leading-tight text-[var(--cap-bright)]">{value}</div>
+        {value === '—' ? (
+          <span className="cap-skeleton mb-1 block h-5 w-16" aria-hidden />
+        ) : (
+          <div
+            key={value}
+            className="font-heading cap-stat-num cap-num cap-num-pop whitespace-nowrap text-lg font-extrabold leading-tight text-[var(--cap-bright)]"
+          >
+            {value}
+          </div>
+        )}
         <div className="text-[0.8rem] font-semibold leading-tight text-[var(--cap-text)]">{label}</div>
       </div>
     </div>
@@ -206,7 +241,7 @@ function GlobePanel({ events, connected }: { events: ThreatEvent[]; connected: b
         <Globe3D events={events} fillParent />
       </div>
       {!connected && (
-        <div className="cap-glass absolute inset-0 z-[2] flex flex-col items-center justify-center gap-3 rounded-xl">
+        <div className="cap-glass cap-view-enter absolute inset-0 z-[2] flex flex-col items-center justify-center gap-3 rounded-xl">
           <GateSpiral size={44} spin title="Conectando ao motor" />
           <span className="cap-mono rounded-full border-2 border-[var(--cap-border)] bg-white/70 px-2.5 py-1 text-sm font-bold text-[var(--cap-dim)]">
             conectando ao motor…
@@ -228,12 +263,15 @@ function RadarCard({ events, stats }: { events: ThreatEvent[]; stats: Stats | nu
     <div className="cap-panel cap-fade-in p-4">
       <span className="cap-eyebrow">Varredura</span>
       <h3 className="font-heading mt-0.5 text-lg font-extrabold text-[var(--cap-bright)]">Radar de setores</h3>
-      <p
-        className="font-heading cap-num mt-1 text-4xl font-extrabold leading-none text-[var(--cap-orange)]"
-        style={{ textShadow: '1.5px 1.5px 0 rgba(16,49,92,0.18)' }}
-      >
-        DEFCON {stats?.defcon ?? '—'}
-      </p>
+      <div className="cap-scanline mt-1 w-fit rounded-lg">
+        <p
+          key={stats?.defcon ?? 'x'}
+          className="font-heading cap-stat-num cap-num cap-num-pop text-4xl font-extrabold leading-none"
+          style={{ color: 'var(--cap-orange)', textShadow: '1.5px 1.5px 0 rgba(16,49,92,0.18)' }}
+        >
+          DEFCON {stats?.defcon ?? '—'}
+        </p>
+      </div>
       <p className="font-heading mt-1.5 text-base font-extrabold leading-snug text-[var(--cap-bright)]">
         <span className="cap-num">{active}</span> sinal(is) na área –<br />
         <span className="text-[var(--cap-cyan)]">Varredura contínua</span>
@@ -255,7 +293,7 @@ function OriginsCard({ stats }: { stats: Stats | null }) {
       <h3 className="font-heading mt-0.5 text-lg font-extrabold text-[var(--cap-bright)]">Top origens</h3>
       <ul className="cap-stagger mt-2 space-y-[3px]">
         {rows.map(([cc, n]) => (
-          <li key={cc} className="flex items-center gap-2 rounded-md px-1 py-[3px] odd:bg-[#f2f8ff]">
+          <li key={cc} className="cap-list-item flex items-center gap-2 rounded-md px-1 py-[3px] odd:bg-[#f2f8ff]">
             <Flag cc={cc} />
             <span className="cap-mono text-base font-bold text-[var(--cap-bright)]">{cc}</span>
             <span className="cap-mono cap-num ml-auto text-base font-semibold text-[var(--cap-bright)]">{n.toLocaleString('pt-BR')}</span>
@@ -276,20 +314,29 @@ function OriginsCard({ stats }: { stats: Stats | null }) {
 function AdversariosCard() {
   return (
     <section className="cap-panel p-4" aria-label="Adversários que o CAPYBER enfrenta">
-      <span className="cap-eyebrow">Adversários</span>
+      <span className="cap-eyebrow">Quem ataca</span>
       <h3 className="font-heading mt-0.5 text-lg font-extrabold text-[var(--cap-bright)]">Adversários</h3>
-      <ul className="cap-stagger mt-2 space-y-1.5">
-        {ADVERSARIOS.map((a) => (
-          <li key={a.name} className="flex items-center gap-2 rounded-md px-1 py-1 odd:bg-[#f2f8ff]">
+      <ul className="cap-stagger mt-2 space-y-1">
+        {ADVERSARIOS.map((a, i) => (
+          <li
+            key={a.name}
+            className="cap-card-hover flex items-center gap-2 rounded-lg border border-transparent px-1.5 py-1.5 odd:bg-[#f2f8ff]"
+          >
             {a.cc ? (
-              <Flag cc={a.cc} />
+              <Flag cc={a.cc} className={i === 0 ? 'cap-float-slow' : undefined} />
             ) : (
-              <span className="flex h-[15px] w-[23px] items-center justify-center rounded-sm bg-[#10315c]">
+              <span className="flex h-[15px] w-[23px] shrink-0 items-center justify-center rounded-sm bg-[#10315c]">
                 <UserX className="h-3 w-3 text-white" aria-hidden />
               </span>
             )}
             <span className="min-w-0 truncate text-[0.85rem] font-bold text-[var(--cap-bright)]">{a.name}</span>
-            <span className="cap-mono ml-auto shrink-0 truncate text-right text-[0.72rem] text-[var(--cap-dim)]">{a.ttp}</span>
+            <span
+              className="cap-badge-soft ml-auto min-w-0 shrink truncate"
+              style={{ '--badge-dot': ADV_DOTS[i] ?? '#c0182b' } as CSSProperties}
+            >
+              <i aria-hidden />
+              {a.ttp}
+            </span>
           </li>
         ))}
       </ul>
@@ -301,7 +348,8 @@ function PerigoPanel() {
   return (
     <section id="o-perigo" className="cap-danger-panel cap-fade-in area-perigo flex flex-col gap-3 p-4 lg:flex-row lg:items-stretch">
       <div className="min-w-0 lg:w-[42%]">
-        <div className="flex items-center gap-2">
+        <span className="cap-eyebrow" style={{ color: '#ff97a5' }}>Custo real</span>
+        <div className="mt-1 flex items-center gap-2">
           <AlertTriangle className="h-6 w-6 shrink-0 text-[#ffb020]" aria-hidden />
           <h2 className="font-heading text-xl font-extrabold text-[#ffb020]">O perigo</h2>
         </div>
@@ -315,7 +363,12 @@ function PerigoPanel() {
             <div className="flex h-[80px] items-end justify-center">
               <HoodFigure size={72} seed={c.seed} />
             </div>
-            <p className="font-heading mt-1 whitespace-nowrap text-[0.9rem] font-extrabold leading-none text-white">{c.n}</p>
+            <p
+              className="font-heading cap-stat-num cap-num mt-1 whitespace-nowrap text-[0.9rem] font-extrabold leading-none"
+              style={{ color: '#ffffff', textShadow: '0 0 14px rgba(255,80,110,0.65)' }}
+            >
+              {c.n}
+            </p>
             <p className="mt-1 text-[0.78rem] font-bold leading-tight text-[#ffd3d9]">{c.t}</p>
           </div>
         ))}
@@ -337,20 +390,37 @@ function DefesaPanel() {
       <h3 className="font-heading mt-1 text-lg font-extrabold text-[var(--cap-cyan)]">
         6 camadas em volta do dispositivo
       </h3>
+      <div className="cap-divider mt-2.5" aria-hidden />
       <div className="cap-stagger mt-3 grid grid-cols-3 gap-2.5 sm:grid-cols-6">
-        {CAMADAS.map((c, i) => (
-          <div
-            key={c.label}
-            className="cap-badge-shield cap-card-hover flex min-w-0 flex-col items-center px-1.5 pb-5 pt-2.5 text-center"
-            style={{ hyphens: 'auto', overflowWrap: 'break-word' }}
-          >
-            <span className="flex h-7 w-7 items-center justify-center rounded-full bg-gradient-to-b from-[#3b8ade] to-[#1d5fae] text-base font-extrabold text-white shadow-[0_2px_6px_rgba(29,95,174,0.5)]">
-              {i + 1}
-            </span>
-            <c.icon className="mt-2 h-6 w-6 shrink-0 text-[#2f7fd1]" aria-hidden />
-            <span className="mb-3 mt-1.5 text-[0.8rem] font-bold leading-tight text-[var(--cap-bright)]">{c.label}</span>
-          </div>
-        ))}
+        {CAMADAS.map((c, i) => {
+          const accent = CAMADA_ACCENTS[i] ?? '#2569b8'
+          return (
+            <div
+              key={c.label}
+              className="cap-badge-shield cap-card-hover flex min-w-0 flex-col items-center px-1.5 pb-5 pt-2.5 text-center"
+              style={{ hyphens: 'auto', overflowWrap: 'break-word' }}
+            >
+              <span
+                className="flex h-7 w-7 items-center justify-center rounded-full text-sm font-extrabold text-white"
+                style={{ background: accent, boxShadow: `0 2px 6px ${accent}59` }}
+              >
+                {i + 1}
+              </span>
+              <span
+                className="mt-2 flex h-9 w-9 items-center justify-center rounded-xl"
+                style={{
+                  background: `linear-gradient(150deg, ${accent}26, ${accent}0f)`,
+                  border: `1px solid ${accent}40`,
+                  color: accent,
+                  boxShadow: `0 4px 10px -4px ${accent}8c`,
+                }}
+              >
+                <c.icon className="h-5 w-5" aria-hidden />
+              </span>
+              <span className="mb-3 mt-1.5 text-[0.8rem] font-bold leading-tight text-[var(--cap-bright)]">{c.label}</span>
+            </div>
+          )
+        })}
       </div>
     </section>
   )
@@ -400,7 +470,8 @@ function HackerShieldPanel() {
       className="cap-panel area-hacker p-5"
       aria-label="Como um hacker protege sua empresa com o CAPYBER"
     >
-      <div className="flex flex-wrap items-center gap-2.5">
+      <span className="cap-eyebrow">Mente ofensiva · defesa aplicada</span>
+      <div className="mt-1.5 flex flex-wrap items-center gap-2.5">
         <span className="flex h-9 w-9 items-center justify-center rounded-full bg-gradient-to-b from-[#8b5cf6] to-[#6d3fd4]">
           <UserX className="h-5 w-5 text-white" aria-hidden />
         </span>
@@ -416,10 +487,7 @@ function HackerShieldPanel() {
       </p>
       <ol className="cap-stagger mt-4 grid gap-3 lg:grid-cols-2">
         {HACKER_FLIP.map((f, i) => (
-          <li
-            key={i}
-            className="rounded-xl border-2 border-[var(--cap-border)] bg-[var(--cap-panel-raised)] p-4 transition-colors hover:border-[var(--cap-violet)]/50"
-          >
+          <li key={i} className="cap-glass-card cap-card-hover p-4">
             <div className="flex items-start gap-2">
               <span className="cap-sev cap-sev-critica shrink-0 rounded px-1.5 py-0.5 text-sm font-extrabold text-white">ATAQUE</span>
               <p className="min-w-0 text-base leading-snug text-[var(--cap-text)]">{f.attack}</p>
@@ -451,7 +519,8 @@ function OsintPanel() {
       <div className="pointer-events-none absolute -bottom-24 left-1/3 h-52 w-52 rounded-full bg-[radial-gradient(circle,rgba(33,164,74,0.10),transparent_65%)]" aria-hidden />
       <div className="flex flex-col gap-4 lg:flex-row lg:items-center">
         <div className="min-w-0 flex-1">
-          <div className="flex items-center gap-2.5">
+          <span className="cap-eyebrow">Recon · fontes públicas</span>
+          <div className="mt-1.5 flex items-center gap-2.5">
             <span className="flex h-9 w-9 items-center justify-center rounded-lg bg-[#2569b8] text-white shadow-[0_2px_8px_rgba(37,105,184,0.5)]">
               <Radar className="h-5 w-5" aria-hidden />
             </span>
@@ -477,10 +546,11 @@ function OsintPanel() {
               </span>
             ))}
           </div>
+          <div className="cap-divider mt-3 max-w-[760px]" aria-hidden />
         </div>
         <a
           href="#osint"
-          className="cap-btn-primary inline-flex shrink-0 items-center gap-2 self-start px-5 py-3 text-base font-extrabold lg:self-center"
+          className="cap-btn-primary inline-flex min-h-[44px] shrink-0 items-center gap-2 self-start px-5 py-3 text-base font-extrabold lg:self-center"
         >
           <Radar className="h-5 w-5" aria-hidden />
           Abrir mapa OSINT
@@ -533,7 +603,8 @@ function BlindagemPanel() {
 
   return (
     <section className="cap-panel cap-fade-in area-payload flex flex-col p-4">
-      <div className="flex items-center gap-2.5">
+      <span className="cap-eyebrow">Endpoint · agente CAPY</span>
+      <div className="mt-1.5 flex items-center gap-2.5">
         <span className="flex h-9 w-9 items-center justify-center rounded-lg bg-[#2f7fd1] text-white shadow-[0_2px_8px_rgba(47,127,209,0.5)]">
           <Shield className="h-5 w-5" aria-hidden />
         </span>
@@ -541,10 +612,14 @@ function BlindagemPanel() {
           Blindagem do dispositivo — agente CAPY
         </h2>
       </div>
-      <ul className="cap-stagger mt-3 grid flex-1 grid-cols-2 gap-x-3 gap-y-[5px] self-center">
+      <ul className="cap-stagger mt-3 grid flex-1 grid-cols-1 gap-x-3 gap-y-1.5 self-center sm:grid-cols-2">
         {BLINDAGEM.map((c) => (
-          <li key={c} className="flex items-center gap-2 text-base font-semibold text-[var(--cap-bright)]">
-            <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-[#21a44a]">
+          <li
+            key={c}
+            className="cap-badge-soft"
+            style={{ fontSize: '0.9rem', padding: '0.45rem 0.8rem', color: 'var(--cap-bright)' } as CSSProperties}
+          >
+            <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-[#21a44a] shadow-[0_0_8px_rgba(33,164,74,0.55)]">
               <Check className="h-3.5 w-3.5 text-white" aria-hidden />
             </span>
             {c}
@@ -602,7 +677,7 @@ function PosturaPanel({ devices }: { devices: Device[] }) {
       </div>
       <ul className="cap-stagger mt-3 flex-1 space-y-2">
         {rows.map((r) => (
-          <li key={r.key} className="flex items-center gap-2 text-base">
+          <li key={r.key} className="cap-list-item flex items-center gap-2 rounded-lg px-1 text-base">
             <span className="w-24 shrink-0 truncate text-[0.8rem] font-bold text-[var(--cap-bright)]">{r.label}</span>
             <div className="cap-xpbar h-2 flex-1">
               <i
@@ -616,8 +691,16 @@ function PosturaPanel({ devices }: { devices: Device[] }) {
           </li>
         ))}
         {rows.length === 0 && (
-          <li className="cap-fade-in flex flex-col items-center gap-1.5 py-6 text-center">
-            <Laptop className="h-7 w-7 text-[var(--cap-faint)]" aria-hidden />
+          <li className="cap-fade-in flex flex-col gap-3 py-4">
+            <div className="flex flex-col gap-2.5" aria-hidden>
+              {[0, 1, 2, 3].map((s) => (
+                <div key={s} className="flex items-center gap-2">
+                  <span className="cap-skeleton h-3.5 w-24 shrink-0" />
+                  <span className="cap-skeleton h-2 flex-1 rounded-full" />
+                  <span className="cap-skeleton h-3.5 w-9 shrink-0" />
+                </div>
+              ))}
+            </div>
             <p className="text-base font-bold text-[var(--cap-dim)]">Aguardando a frota conectar…</p>
             <p className="text-sm text-[var(--cap-faint)]">A cobertura de controles aparece quando os agentes reportarem.</p>
           </li>
@@ -674,7 +757,7 @@ function AlertsPanel({ events, onEnter }: { events: ThreatEvent[]; onEnter: (v: 
         </div>
         <a
           href="#comando"
-          className="cap-link-arrow ml-auto text-base font-bold text-[var(--cap-cyan)]"
+          className="cap-link-arrow ml-auto inline-flex h-11 items-center px-1 text-base font-bold text-[var(--cap-cyan)]"
         >
           Ver todos <ArrowRight className="h-4 w-4" aria-hidden />
         </a>
@@ -687,7 +770,7 @@ function AlertsPanel({ events, onEnter }: { events: ThreatEvent[]; onEnter: (v: 
             role="tab"
             aria-selected={filter === t.id}
             onClick={() => setFilter(t.id)}
-            className={`shrink-0 whitespace-nowrap rounded-full px-2.5 py-0.5 text-[0.8rem] font-bold transition-colors ${
+            className={`inline-flex h-11 shrink-0 items-center whitespace-nowrap rounded-full px-3.5 text-[0.85rem] font-bold transition-colors ${
               filter === t.id
                 ? 'bg-[var(--cap-yellow)] text-[#10315c] shadow-[0_2px_8px_rgba(255,176,32,0.5)]'
                 : 'text-[var(--cap-bright)] hover:bg-[#eaf3fd]'
@@ -712,7 +795,8 @@ function AlertsPanel({ events, onEnter }: { events: ThreatEvent[]; onEnter: (v: 
               <button
                 onClick={() => onEnter('comando')}
                 title="Abrir no Centro de Comando"
-                className="grid w-full grid-cols-[76px_minmax(0,1fr)_48px] items-center gap-x-2 rounded-lg px-1 py-[7px] text-left transition-colors hover:bg-[#f2f8ff] hover:shadow-[inset_3px_0_0_0_var(--cap-orange)] sm:grid-cols-[84px_minmax(0,1fr)_168px_56px]"
+                style={{ minHeight: 44 }}
+                className="cap-list-item grid w-full grid-cols-[76px_minmax(0,1fr)_48px] items-center gap-x-2 rounded-lg px-1.5 py-1 text-left transition-colors hover:bg-[#f2f8ff] hover:shadow-[inset_3px_0_0_0_var(--cap-orange)] sm:grid-cols-[84px_minmax(0,1fr)_168px_56px]"
               >
                 <SevPill s={ev.severity} />
                 <span className="truncate text-[0.85rem] font-bold text-[var(--cap-bright)]">{ev.title}</span>
@@ -742,10 +826,10 @@ function FrotaPanel({ devices }: { devices: Device[] }) {
         {TIPOS_FROTA.map((t) => {
           const n = devices.filter((d) => d.type === t.id).length
           return (
-            <div key={t.id} className="flex min-w-0 flex-col items-center gap-0.5 rounded-xl p-1 transition-colors hover:bg-[#f2f8ff]">
+            <div key={t.id} className="cap-card-hover flex min-w-0 flex-col items-center gap-0.5 rounded-xl p-1 transition-colors hover:bg-[#f2f8ff]">
               <t.icon className="h-7 w-7 text-[#2f7fd1]" aria-hidden />
               <span className="whitespace-nowrap text-[0.75rem] font-semibold leading-tight text-[var(--cap-text)]">{t.label}</span>
-              <span className="font-heading cap-num text-2xl font-extrabold leading-none text-[var(--cap-bright)]">
+              <span className="font-heading cap-stat-num cap-num text-2xl font-extrabold leading-none text-[var(--cap-bright)]">
                 {devices.length ? n : '—'}
               </span>
             </div>

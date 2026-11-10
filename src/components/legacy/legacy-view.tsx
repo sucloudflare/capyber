@@ -9,8 +9,8 @@
 import { useEffect, useState } from 'react'
 import { motion } from 'framer-motion'
 import {
-  Award, Check, ChevronRight, CircleDashed, Coins, Eye, Lock, LockOpen,
-  Newspaper, Play, RotateCcw, Trophy,
+  Award, Building2, Check, ChevronRight, CircleDashed, Coins, Eye, Gift, Lock, LockOpen,
+  Newspaper, Play, RotateCcw, ShieldCheck, Trophy,
 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Progress } from '@/components/ui/progress'
@@ -22,9 +22,29 @@ import {
 } from '@/lib/legacy'
 import { CareerMontage } from '@/components/legacy/montage'
 import { OfferHeader, DeviceRegistration, Checkout, CompanyOnboarding } from '@/components/legacy/offer'
+import { OfferTeaser, SalesPitch } from '@/components/legacy/pitch'
 import { AptWar } from '@/components/legacy/apt-war'
 
 /* ─────────────────────────── portão (travado) ─────────────────────────── */
+
+/** Recompensas claras de quem conclui 100% — mostradas ANTES de desbloquear. */
+const LEGACY_REWARDS = [
+  {
+    icon: Newspaper,
+    title: 'A montagem do seu legado',
+    desc: 'Simulação ilustrada da sua carreira: manchete no jornal, 20 CVEs coordenadas, blogs, podcast e o SOC que você passa a liderar.',
+  },
+  {
+    icon: ShieldCheck,
+    title: 'O sistema de proteção por um preço bom',
+    desc: 'Você recebe a oferta real do CAPYBER Enterprise — o sistema de proteção — com desconto exclusivo de conclusão (−25% no 1º ano). Preço bom garantido a quem treinou de verdade.',
+  },
+  {
+    icon: Building2,
+    title: '…e todo o resto do capítulo',
+    desc: 'Cadastro da sua frota, compra simulada (PIX ou cartão), onboarding da empresa inteira e a defesa ao vivo contra um ataque APT de estado-nação.',
+  },
+]
 
 function ModuleStatusIcon({ done }: { done: boolean }) {
   return done ? (
@@ -57,10 +77,44 @@ function LockedGate({ onPeek }: { onPeek: (id: LegacyModuleId) => void }) {
           </div>
         </div>
         <p className="mt-3 max-w-3xl text-[0.95rem] leading-relaxed text-[var(--cap-text)]">
-          Existe um último capítulo escondido no CAPYBER: a simulação do que acontece com quem
-          <strong> termina tudo</strong> — o jornal, as 20 CVEs, os blogs, os podcasts, o SOC — e o convite para
-          usar de verdade a ferramenta que você treinou. Conclua as {p.totalCount} experiências abaixo para desbloquear.
+          Existe um último capítulo escondido no CAPYBER — e ele é a recompensa por <strong>terminar tudo</strong>.
+          Quando você concluir as {p.totalCount} experiências abaixo, três coisas acontecem de uma vez: você assiste à
+          montagem do seu futuro na cibersegurança, recebe a oferta para <strong>adquirir o sistema de proteção real
+          por um preço bom</strong> (desconto exclusivo de quem concluiu) e desbloqueia todo o resto do capítulo final.
+          E o melhor: você não compra no escuro — <strong>tudo o que você treinou até aqui já é a simulação do sistema
+          em funcionamento na vida real</strong>.
         </p>
+
+        {/* recompensas de quem conclui — sem mistério, sem letra miúda */}
+        <div className="mt-4 rounded-2xl border-2 border-[var(--cap-orange)]/45 bg-gradient-to-b from-[#fff7ea] to-[#fffdf6] p-4 sm:p-5">
+          <p className="flex items-center gap-2 text-[0.75rem] font-black uppercase tracking-[0.22em] text-[var(--cap-orange-deep)]">
+            <Gift className="h-4 w-4" aria-hidden /> O que espera você ao concluir tudo
+          </p>
+          <div className="mt-3 grid gap-2.5 md:grid-cols-3">
+            {LEGACY_REWARDS.map((r) => (
+              <div key={r.title} className="rounded-xl border-2 border-[var(--cap-orange)]/25 bg-white/70 p-3">
+                <p className="flex items-center gap-2 text-[0.92rem] font-extrabold text-[var(--cap-bright)]">
+                  <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-[var(--cap-orange)]/15 text-[var(--cap-orange-deep)]">
+                    <r.icon className="h-[18px] w-[18px]" aria-hidden />
+                  </span>
+                  {r.title}
+                </p>
+                <p className="mt-1.5 text-[0.82rem] leading-snug text-[var(--cap-text)]">{r.desc}</p>
+              </div>
+            ))}
+          </div>
+          <p className="mt-3 flex items-start gap-2 rounded-xl bg-[var(--cap-orange)]/12 p-3 text-[0.85rem] leading-relaxed text-[var(--cap-text)]">
+            <ShieldCheck className="mt-0.5 h-4 w-4 shrink-0 text-[var(--cap-orange-deep)]" aria-hidden />
+            <span>
+              <strong>Por que este treinamento existe:</strong> cada experiência da página roda na mesma plataforma que
+              você poderá comprar. A simulação serve para você ver, na prática, que o sistema é bom e como ele funciona
+              na vida real — ao concluir, você adquirirá exatamente o que já aprendeu a usar, por um preço bom.
+            </span>
+          </p>
+        </div>
+
+        {/* prévia da oferta: fome construída DURANTE o treinamento */}
+        <OfferTeaser />
 
         <div className="mt-4 max-w-xl">
           <div className="flex items-baseline justify-between">
@@ -135,9 +189,10 @@ function UnlockedHero({
         </div>
       </div>
       <p className="mt-3 max-w-3xl text-[0.95rem] leading-relaxed text-[var(--cap-text)]">
-        Você fez os cursos, venceu os jogos, esgotou tudo o que a página oferece. Hora de ver o que isso significa
-        no mundo real: <strong>rode a simulação ilustrada</strong> da sua carreira e, em seguida, conheça a ferramenta
-        que faz tudo isso acontecer dentro de uma empresa de verdade.
+        Você concluiu 100%: os cursos, os jogos, o laboratório — tudo. Agora vem a parte boa: assista à montagem da
+        sua carreira e, em seguida, <strong>adquira o sistema de proteção real que você treinou</strong>, o CAPYBER
+        Enterprise, pelo <strong>preço bom de quem concluiu tudo</strong> (desconto LEGADO aplicado). Você já sabe
+        como ele funciona na vida real — a simulação que você acabou de fazer é o próprio sistema em ação.
       </p>
 
       <div className="mt-4 grid gap-2.5 sm:grid-cols-4">
@@ -239,6 +294,8 @@ export function LegacyView() {
             watched={progress.montageWatched}
             onPlay={() => setMontageOpen(true)}
           />
+          {/* marketing de conversão: dor → prova → oferta → FAQ → CTA */}
+          <SalesPitch />
           <OfferHeader onBuy={() => document.getElementById('legado-compra')?.scrollIntoView({ behavior: 'smooth', block: 'start' })} />
           <DeviceRegistration />
           <Checkout onDone={() => undefined} />
@@ -253,6 +310,13 @@ export function LegacyView() {
               Da primeira lição da Trilha à defesa contra APTs de estado-nação — a jornada termina aqui,
               mas a sua carreira está só começando.
             </p>
+            <Button
+              onClick={() => document.getElementById('legado-compra')?.scrollIntoView({ behavior: 'smooth', block: 'start' })}
+              className="cap-btn-primary mt-2 h-12 px-6 text-[0.95rem]"
+            >
+              <ShieldCheck className="mr-2 h-5 w-5" aria-hidden />
+              Garantir o CAPYBER Enterprise com −25% LEGADO
+            </Button>
           </div>
         </>
       ) : (

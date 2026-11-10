@@ -11,7 +11,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import {
   BookOpen, Crosshair, FlaskConical, Gamepad2, Ghost, Home, Keyboard,
-  Laptop, Radar, RotateCcw, ShieldCheck, Volume2, VolumeX, Command,
+  Laptop, Radar, RotateCcw, ShieldCheck, Volume2, VolumeX, Command, ArrowUpToLine,
 } from 'lucide-react'
 import {
   CommandDialog,
@@ -126,7 +126,7 @@ const VIEW_ITEMS: { id: View; label: string; icon: typeof Home; hint: string }[]
   { id: 'plano', label: 'Plano 40 — postura de defesa', icon: ShieldCheck, hint: '9' },
 ]
 
-export function CommandPalette() {
+export function CommandPalette({ onToggleMenuMin }: { onToggleMenuMin?: () => void }) {
   const [open, setOpen] = useState(false)
   const [voiceOn, setVoiceOn] = useState(true)
 
@@ -192,6 +192,16 @@ export function CommandPalette() {
           {voiceOn ? 'Silenciar voz da VIGIA' : 'Ativar voz da VIGIA'}
           <CommandShortcut>V</CommandShortcut>
         </CommandItem>
+        {onToggleMenuMin && (
+          <CommandItem
+            value="Minimizar menu do topo tela livre"
+            onSelect={() => run(onToggleMenuMin)}
+          >
+            <ArrowUpToLine className="mr-2 h-4 w-4" aria-hidden />
+            Minimizar/mostrar o menu do topo (tela livre)
+            <CommandShortcut>M</CommandShortcut>
+          </CommandItem>
+        )}
         <CommandItem
           value="Imprimir relatório executivo"
           onSelect={() => run(() => window.print())}
@@ -216,6 +226,7 @@ const SHORTCUTS: { keys: string; desc: string }[] = [
   { keys: '1 – 9', desc: 'Navegar entre as visões do SOC' },
   { keys: 'Ctrl + K', desc: 'Abrir a paleta de comandos' },
   { keys: 'V', desc: 'Ligar/desligar a voz da VIGIA' },
+  { keys: 'M', desc: 'Minimizar/mostrar o menu do topo (tela livre)' },
   { keys: '/', desc: 'Focar a busca OSINT (na visão OSINT)' },
   { keys: '← →', desc: 'Virar páginas do Livro 3D' },
   { keys: '?', desc: 'Abrir esta ajuda' },
@@ -283,7 +294,7 @@ export function ScrollTopButton() {
   return (
     <button
       onClick={() => window.scrollTo({ top: 0, behavior: 'smooth' })}
-      className="cap-btn-steel fixed bottom-36 right-4 z-40 flex h-11 w-11 items-center justify-center rounded-full p-0 shadow-lg sm:bottom-24 sm:right-6"
+      className="cap-btn-steel fixed bottom-[calc(9.5rem+env(safe-area-inset-bottom))] right-3 z-40 flex h-11 w-11 items-center justify-center rounded-full p-0 shadow-lg sm:bottom-24 sm:right-6"
       aria-label="Voltar ao topo"
       title="Voltar ao topo"
     >

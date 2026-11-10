@@ -1328,7 +1328,10 @@ a.cap-tool-row:hover {
 }
 
 /* ---------- D09 · Anel de pulso para alvos/alertas ---------- */
-.cap-pulse-ring { position: relative; }
+/* ATENÇÃO: NÃO declarar position aqui — sobrescreveria o utilitário .fixed
+   do Tailwind (o CSS custom carrega depois dos utilitários) e o botão do
+   chat pararia de flutuar (viraria fluxo no fim da página). position:fixed
+   já cria o contexto de posicionamento do ::before. */
 .cap-pulse-ring::before {
   content: '';
   position: absolute;
@@ -1940,4 +1943,433 @@ canvas { touch-action: manipulation; }
 /* respeito a quem evita movimento nas cenas do Legado */
 @media (prefers-reduced-motion: reduce) {
   .capy-wave, .capy-rays, .capy-confetti, .capy-dash { animation: none; }
+}
+
+/* ════════════════════════════════════════════════════════════════════════════
+   v5 · "OPERAÇÃO NEON GLASS" — salto quântico de design
+   Vidro fosco real, profundidade cinematográfica, micro-interações vivas,
+   transições de visão, ambience de luz e utilitários novos.
+   (camada aditiva: nenhum nome de classe existente foi removido)
+   ════════════════════════════════════════════════════════════════════════════ */
+
+/* ---------- G01 · Tokens de luz refinados ---------- */
+:root {
+  --cap-shadow-ink: 13, 41, 81;
+  --cap-ring-cyan: rgba(37, 105, 184, 0.45);
+  --cap-glass-line: rgba(147, 187, 231, 0.85);
+}
+
+/* ---------- G02 · Céu ambiente vivo (fundo com profundidade) ---------- */
+.cap-bg-grid {
+  background:
+    radial-gradient(1300px 620px at 16% -12%, rgba(124, 182, 236, 0.32), transparent 56%),
+    radial-gradient(1050px 540px at 92% 6%, rgba(139, 92, 246, 0.13), transparent 55%),
+    radial-gradient(980px 640px at 50% 120%, rgba(245, 146, 11, 0.15), transparent 58%),
+    radial-gradient(rgba(29, 95, 174, 0.11) 1.2px, transparent 1.2px),
+    linear-gradient(180deg, #f7fbff 0%, #eaf3fe 48%, #e1edfb 100%);
+  background-size: 100% 100%, 100% 100%, 100% 100%, 26px 26px, 100% 100%;
+}
+
+/* Orbes de luz que respiram ao fundo (injetados no shell) */
+.cap-orb {
+  position: fixed;
+  border-radius: 9999px;
+  filter: blur(72px);
+  pointer-events: none;
+  z-index: 0;
+  will-change: transform;
+}
+.cap-orb-a {
+  width: 44vw; height: 44vw; left: -16vw; top: -20vw;
+  background: radial-gradient(circle, rgba(124, 182, 236, 0.42), rgba(124, 182, 236, 0) 66%);
+  animation: cap-orb-drift 26s ease-in-out infinite alternate;
+}
+.cap-orb-b {
+  width: 38vw; height: 38vw; right: -14vw; bottom: -18vw;
+  background: radial-gradient(circle, rgba(255, 176, 32, 0.28), rgba(139, 92, 246, 0.16) 46%, transparent 72%);
+  animation: cap-orb-drift 34s ease-in-out infinite alternate-reverse;
+}
+@keyframes cap-orb-drift {
+  from { transform: translate3d(0, 0, 0) scale(1); }
+  to { transform: translate3d(7vw, 5vh, 0) scale(1.14); }
+}
+
+/* ---------- G03 · Painel de vidro nobre (substitui visual do cap-panel) ---------- */
+.cap-panel {
+  border: 1px solid var(--cap-glass-line);
+  border-radius: 14px;
+  background:
+    linear-gradient(180deg, rgba(255, 255, 255, 0.94) 0%, rgba(243, 249, 255, 0.88) 100%);
+  backdrop-filter: blur(10px) saturate(1.3);
+  -webkit-backdrop-filter: blur(10px) saturate(1.3);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.95),
+    0 0 26px rgba(124, 182, 236, 0.26),
+    0 24px 44px -30px rgba(var(--cap-shadow-ink), 0.6);
+}
+@media (hover: hover) {
+  .cap-panel:hover {
+    border-color: rgba(29, 95, 174, 0.55);
+    box-shadow:
+      inset 0 1px 0 rgba(255, 255, 255, 0.95),
+      0 0 34px rgba(47, 127, 209, 0.38),
+      0 28px 52px -30px rgba(var(--cap-shadow-ink), 0.65);
+  }
+}
+
+/* Variante "raised" mais clara para cards internos */
+.cap-panel-raised {
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.96), rgba(238, 246, 255, 0.92));
+  border-radius: 12px;
+}
+
+/* ---------- G04 · Barras de vidro profundo (header/footer) ---------- */
+.cap-glass-deep {
+  background: linear-gradient(180deg, rgba(249, 253, 255, 0.88), rgba(238, 246, 255, 0.8));
+  backdrop-filter: blur(20px) saturate(1.5);
+  -webkit-backdrop-filter: blur(20px) saturate(1.5);
+}
+.cap-glass-deep-line {
+  background: linear-gradient(180deg, rgba(249, 253, 255, 0.84), rgba(238, 246, 255, 0.76));
+  backdrop-filter: blur(16px) saturate(1.4);
+  -webkit-backdrop-filter: blur(16px) saturate(1.4);
+}
+
+/* ---------- G05 · Acento do header fluindo (lâmina de luz animada) ---------- */
+.cap-header-accent {
+  height: 2px;
+  background: linear-gradient(
+    90deg,
+    transparent 0%,
+    rgba(245, 146, 11, 0.9) 16%,
+    rgba(29, 95, 174, 0.9) 42%,
+    rgba(139, 92, 246, 0.65) 62%,
+    rgba(47, 187, 208, 0.7) 78%,
+    transparent 100%
+  );
+  background-size: 200% 100%;
+  animation: cap-accent-flow 10s linear infinite;
+}
+@keyframes cap-accent-flow {
+  from { background-position: 0% 0; }
+  to { background-position: 200% 0; }
+}
+
+/* ---------- G06 · Nav em vidro + abas pílula com primavera ---------- */
+.cap-nav-bar {
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.94), rgba(238, 246, 255, 0.9));
+  backdrop-filter: blur(14px) saturate(1.35);
+  -webkit-backdrop-filter: blur(14px) saturate(1.35);
+  border: 1.5px solid var(--cap-glass-line);
+  clip-path: none;
+  filter: none;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.8),
+    0 16px 32px -20px rgba(var(--cap-shadow-ink), 0.5);
+}
+.cap-tab {
+  border-radius: 12px;
+  transition: color 0.18s ease, background 0.18s ease, transform 0.22s cubic-bezier(0.34, 1.56, 0.64, 1), box-shadow 0.18s ease;
+}
+.cap-tab:hover {
+  color: #1d5fae;
+  background: rgba(143, 196, 242, 0.2);
+  transform: translateY(-2px);
+}
+.cap-tab svg { transition: transform 0.22s cubic-bezier(0.34, 1.56, 0.64, 1), filter 0.2s ease; }
+@media (hover: hover) {
+  .cap-tab:hover svg { transform: translateY(-1.5px) scale(1.12); }
+}
+.cap-tab[data-state='active'] {
+  color: #0d2951;
+  background: linear-gradient(180deg, rgba(219, 238, 255, 0.98), rgba(166, 207, 249, 0.94));
+  box-shadow:
+    0 0 0 2px rgba(29, 95, 174, 0.5),
+    0 10px 22px -10px rgba(47, 127, 209, 0.6),
+    inset 0 1px 0 rgba(255, 255, 255, 0.95);
+}
+.cap-tab[data-state='active'] svg { filter: drop-shadow(0 0 7px rgba(245, 146, 11, 0.6)); }
+
+/* ---------- G07 · Botões com presença de cena ---------- */
+.cap-btn-primary {
+  background: linear-gradient(180deg, #ffc25e 0%, #f5920b 58%, #d97507 100%);
+  text-shadow: 0 1px 0 rgba(90, 45, 0, 0.4);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.5),
+    inset 0 -2px 0 rgba(120, 60, 0, 0.25);
+}
+.cap-btn-primary:hover { filter: brightness(1.07) drop-shadow(0 10px 20px rgba(224, 127, 10, 0.5)); }
+.cap-btn-steel {
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.75),
+    inset 0 -2px 0 rgba(90, 130, 175, 0.3);
+}
+.cap-btn-ghost {
+  background: rgba(255, 255, 255, 0.92);
+  backdrop-filter: blur(6px);
+}
+.cap-btn-ghost:hover { background: #ffffff; color: #1d5fae; }
+.cap-btn-danger:hover, .cap-btn-success:hover { transform: translateY(-2px); }
+
+/* ---------- G08 · Transição cinematográfica entre visões ---------- */
+.cap-view-enter { animation: cap-view-in 0.44s cubic-bezier(0.22, 1, 0.36, 1) both; }
+@keyframes cap-view-in {
+  /* IMPORTANTE: terminar em "none" (e não blur(0)) — um filter ≠ none que fica
+     aplicado (fill-mode: both) cria um "containing block" que prende elementos
+     position:fixed descendentes (tela cheia CSS etc.). */
+  from { opacity: 0; transform: translateY(16px) scale(0.996); filter: blur(7px); }
+  to { opacity: 1; transform: none; filter: none; }
+}
+.cap-view-enter > .cap-stagger { animation-delay: 0.12s; }
+
+/* ---------- G09 · Splash de restauração com halo ---------- */
+.cap-splash-halo {
+  position: relative;
+}
+.cap-splash-halo::before {
+  content: '';
+  position: absolute;
+  inset: -42%;
+  border-radius: 9999px;
+  background: radial-gradient(circle, rgba(124, 182, 236, 0.4), rgba(139, 92, 246, 0.14) 45%, transparent 70%);
+  animation: cap-halo 3.2s ease-in-out infinite;
+  pointer-events: none;
+  z-index: -1;
+}
+@keyframes cap-halo {
+  0%, 100% { transform: scale(0.94); opacity: 0.75; }
+  50% { transform: scale(1.06); opacity: 1; }
+}
+
+/* ---------- G10 · Cartão de estatística com acento de canto ---------- */
+.cap-stat-card { position: relative; overflow: hidden; }
+.cap-stat-card::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: radial-gradient(160px 80px at 100% 0%, var(--stat-accent, rgba(245, 146, 11, 0.16)), transparent 72%);
+  pointer-events: none;
+}
+.cap-stat-card::after {
+  content: '';
+  position: absolute;
+  top: 0; left: 0; right: 0;
+  height: 2px;
+  background: linear-gradient(90deg, var(--stat-line, var(--cap-orange)), transparent 70%);
+  opacity: 0.85;
+}
+.cap-stat-num {
+  font-family: var(--font-display-digi), var(--font-sans-prod), sans-serif;
+  font-weight: 800;
+  letter-spacing: 0.01em;
+  color: var(--cap-bright);
+}
+.cap-num-pop { animation: cap-num-pop 0.5s cubic-bezier(0.22, 1, 0.36, 1); }
+@keyframes cap-num-pop {
+  0% { transform: scale(0.9); opacity: 0.35; }
+  60% { transform: scale(1.04); }
+  100% { transform: scale(1); opacity: 1; }
+}
+
+/* ---------- G11 · Linhas de feed vivas ---------- */
+.cap-feed-row {
+  border-left: 3px solid transparent;
+  border-radius: 10px;
+  transition: background 0.16s ease, transform 0.16s ease, border-color 0.16s ease, box-shadow 0.16s ease;
+}
+@media (hover: hover) {
+  .cap-feed-row:hover { transform: translateX(4px); background: rgba(143, 196, 242, 0.14); }
+}
+.cap-feed-row[data-state='selected'] {
+  border-left-color: var(--cap-orange);
+  background: rgba(143, 196, 242, 0.16);
+  box-shadow: 0 8px 18px -14px rgba(var(--cap-shadow-ink), 0.6);
+}
+
+/* ---------- G12 · Severidade crítica pulsando (sem exagero) ---------- */
+.cap-sev-critica { animation: cap-sev-crit 1.7s ease-in-out infinite; }
+@keyframes cap-sev-crit {
+  0%, 100% { box-shadow: 0 2px 8px rgba(192, 24, 43, 0.35); }
+  50% { box-shadow: 0 0 14px 3px rgba(192, 24, 43, 0.5); }
+}
+
+/* ---------- G13 · Inputs de vidro com foco radiante ---------- */
+.cap-input {
+  background: rgba(255, 255, 255, 0.92) !important;
+  backdrop-filter: blur(6px);
+  border-radius: 12px !important;
+  transition: border-color 0.2s ease, box-shadow 0.2s ease;
+  caret-color: var(--cap-orange);
+}
+.cap-input:focus {
+  border-color: var(--cap-orange) !important;
+  box-shadow:
+    0 0 0 4px rgba(245, 146, 11, 0.15),
+    0 0 18px rgba(245, 146, 11, 0.3);
+}
+
+/* ---------- G14 · Cartões de regra / quiz / ferramenta refinados ---------- */
+.cap-quiz-option {
+  border-radius: 12px;
+  background: rgba(255, 255, 255, 0.9);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.85);
+}
+.cap-quiz-option:hover {
+  border-color: var(--cap-cyan);
+  background: #ffffff;
+  transform: translateX(5px);
+  box-shadow: 0 12px 22px -14px rgba(29, 95, 174, 0.5);
+}
+.cap-rule-card {
+  border-radius: 14px;
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.95), rgba(243, 249, 255, 0.9));
+}
+.cap-rule-card:hover { transform: translateY(-4px) scale(1.008); }
+.cap-tool-row { border-radius: 12px; background: rgba(255, 255, 255, 0.9); }
+
+/* ---------- G15 · Terminal mais cinematográfico ---------- */
+.cap-terminal {
+  border-radius: 14px;
+  box-shadow:
+    inset 0 0 0 2px rgba(124, 182, 236, 0.14),
+    0 0 34px rgba(29, 95, 174, 0.18),
+    0 24px 44px -26px rgba(8, 20, 38, 0.95);
+}
+.cap-terminal-bar { background: linear-gradient(90deg, #0d2951, #16407a 60%, #10315c); }
+
+/* ---------- G16 · Ticker pausa quando o operador lê ---------- */
+@media (hover: hover) {
+  .cap-ticker:hover .cap-ticker-track { animation-play-state: paused; }
+}
+
+/* ---------- G17 · Overlays Radix com sombra de cena ---------- */
+[data-slot='dialog-content'],
+[data-slot='sheet-content'],
+[data-slot='popover-content'],
+[data-slot='dropdown-menu-content'],
+[data-slot='command'],
+[data-slot='alert-dialog-content'],
+[data-slot='hover-card-content'],
+[data-slot='tooltip-content'] {
+  box-shadow:
+    0 0 0 1px rgba(147, 187, 231, 0.5),
+    0 28px 64px -28px rgba(var(--cap-shadow-ink), 0.55),
+    0 0 28px rgba(124, 182, 236, 0.22) !important;
+}
+
+/* ---------- G18 · Tecla de atalho (kbd) com relevo ---------- */
+.cap-kbd {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 1.7rem;
+  height: 1.4rem;
+  padding: 0 0.4rem;
+  border-radius: 7px;
+  background: rgba(255, 255, 255, 0.92);
+  border: 1px solid rgba(147, 187, 231, 0.95);
+  box-shadow:
+    0 2px 0 rgba(147, 187, 231, 0.65),
+    0 6px 10px -6px rgba(var(--cap-shadow-ink), 0.45),
+    inset 0 1px 0 rgba(255, 255, 255, 0.9);
+  font-family: var(--font-mono-prod), ui-monospace, monospace;
+  font-size: 0.68rem;
+  font-weight: 800;
+  color: #1d5fae;
+  white-space: nowrap;
+}
+
+/* ---------- G19 · Badge suave com ponto de estado ---------- */
+.cap-badge-soft {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  padding: 0.2rem 0.7rem;
+  border-radius: 999px;
+  font-size: 0.78rem;
+  font-weight: 800;
+  letter-spacing: 0.02em;
+  border: 1px solid var(--cap-glass-line);
+  background: rgba(255, 255, 255, 0.85);
+  color: var(--cap-text);
+  backdrop-filter: blur(6px);
+}
+.cap-badge-soft > i {
+  width: 7px; height: 7px; border-radius: 999px;
+  background: var(--badge-dot, var(--cap-glow));
+  box-shadow: 0 0 8px var(--badge-dot, var(--cap-glow));
+}
+
+/* ---------- G20 · Divisor de seção com gradiente ---------- */
+.cap-divider {
+  height: 1px;
+  border: none;
+  background: linear-gradient(90deg, transparent, rgba(147, 187, 231, 0.9) 20%, rgba(245, 146, 11, 0.55) 50%, rgba(147, 187, 231, 0.9) 80%, transparent);
+}
+
+/* ---------- G21 · Herói com título gradiente animado ---------- */
+.cap-hero-title {
+  background: linear-gradient(94deg, #0d2951 8%, #1d5fae 38%, #f5920b 78%, #e07f0a 96%);
+  background-size: 220% 100%;
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  animation: cap-hero-flow 9s ease-in-out infinite alternate;
+}
+@keyframes cap-hero-flow {
+  from { background-position: 0% 0; }
+  to { background-position: 100% 0; }
+}
+
+/* ---------- G22 · Cartão de vidro para portais (login/CTA) ---------- */
+.cap-glass-card {
+  border: 1px solid var(--cap-glass-line);
+  border-radius: 18px;
+  background: linear-gradient(165deg, rgba(255, 255, 255, 0.94), rgba(238, 246, 255, 0.86));
+  backdrop-filter: blur(16px) saturate(1.4);
+  -webkit-backdrop-filter: blur(16px) saturate(1.4);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.95),
+    0 0 34px rgba(124, 182, 236, 0.3),
+    0 32px 60px -32px rgba(var(--cap-shadow-ink), 0.6);
+}
+
+/* ---------- G23 · Flutuação lenta para mascotes/emblemas ---------- */
+.cap-float-slow { animation: cap-float 6.5s ease-in-out infinite; }
+
+/* ---------- G24 · Linha de brilho passante (progresso de varredura) ---------- */
+.cap-scanline { position: relative; overflow: hidden; }
+.cap-scanline::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(100deg, transparent 30%, rgba(124, 182, 236, 0.35) 50%, transparent 70%);
+  transform: translateX(-120%);
+  animation: cap-scan 2.8s ease-in-out infinite;
+  pointer-events: none;
+}
+@keyframes cap-scan {
+  0% { transform: translateX(-120%); }
+  60%, 100% { transform: translateX(120%); }
+}
+
+/* ---------- G25 · Item de lista com seta que desliza no hover ---------- */
+.cap-list-item {
+  transition: transform 0.16s ease, background 0.16s ease, box-shadow 0.16s ease;
+}
+@media (hover: hover) {
+  .cap-list-item:hover { transform: translateX(3px); }
+}
+
+/* ---------- G26 · Acessibilidade de movimento — camada v5 ---------- */
+@media (prefers-reduced-motion: reduce) {
+  .cap-orb-a, .cap-orb-b,
+  .cap-header-accent,
+  .cap-view-enter,
+  .cap-splash-halo::before,
+  .cap-num-pop,
+  .cap-hero-title,
+  .cap-scanline::after,
+  .cap-sev-critica { animation: none !important; }
+  .cap-view-enter { opacity: 1; transform: none; filter: none; }
 }

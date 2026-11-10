@@ -52,23 +52,3 @@ prompt
 server.log
 # Skills directory
 /skills/
-# development artifacts (verification screenshots, uploads, tool results)
-/d-*.png
-/legacy-*.png
-/m-*.png
-/mv-*.png
-/v2-*.png
-/verify-*.png
-/upload/
-/tool-results/
-*.pid
-threat-engine.log
-
-# keep example env tracked
-!.env.example
-
-# artefatos de download gerados (servidos de public/, nao versionar)
-/public/capyber-final.zip
-/public/capyber-github.bundle
-/dl-*.png
-db/*.db

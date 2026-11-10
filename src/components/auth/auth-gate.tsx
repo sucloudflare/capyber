@@ -7,6 +7,7 @@ import * as React from 'react'
 
 import { AnimatePresence, motion } from 'framer-motion'
 import {
+  AlertTriangle,
   ArrowLeft,
   Check,
   Eye,
@@ -17,11 +18,14 @@ import {
   Loader2,
   Lock,
   LogIn,
+  Mail,
   Radar,
   Scale,
   ShieldCheck,
   UserPlus,
+  UserRound,
   Wand2,
+  WifiOff,
   X,
   Zap,
 } from 'lucide-react'
@@ -406,7 +410,9 @@ export function AuthGate({ onSuccess }: AuthGateProps) {
   if (phase === 'checking') {
     return (
       <div className="flex min-h-screen flex-col items-center justify-center gap-5 bg-gradient-to-br from-[#10315c] via-[#11345f] to-[#123a6b] px-6 text-white">
-        <GateSpiral size={88} spin />
+        <div className="cap-splash-halo flex items-center justify-center">
+          <GateSpiral size={88} spin />
+        </div>
         <div className="text-center">
           <p className="font-display text-lg font-bold tracking-wide">Restaurando sessão…</p>
           <p className="cap-mono mt-1 text-[10px] uppercase tracking-[0.28em] text-[#9cc4ef]">
@@ -426,7 +432,7 @@ export function AuthGate({ onSuccess }: AuthGateProps) {
       className="flex min-h-screen flex-col bg-[var(--cap-bg-solid)] lg:flex-row"
     >
       {/* header compacto (mobile) */}
-      <header className="cap-aurora relative flex items-center gap-3 overflow-hidden border-b-2 border-[#0b2749] bg-gradient-to-r from-[#10315c] to-[#123a6b] px-4 py-3 lg:hidden">
+      <header className="cap-aurora cap-scanline relative flex items-center gap-3 overflow-hidden border-b-2 border-[#0b2749] bg-gradient-to-r from-[#10315c] to-[#123a6b] px-4 py-3 lg:hidden">
         <div
           aria-hidden
           className="absolute inset-0 opacity-60"
@@ -447,8 +453,8 @@ export function AuthGate({ onSuccess }: AuthGateProps) {
             Centro de operações de segurança
           </p>
         </div>
-        <span className="relative ml-auto flex shrink-0 items-center gap-1.5 rounded-full border border-[#3d6aa5]/70 px-2.5 py-1 text-[10px] font-bold text-[#bfe0ff]">
-          <span className="size-1.5 rounded-full bg-[#2fe06d] shadow-[0_0_6px_#2fe06d]" />
+        <span className="cap-badge-soft relative ml-auto shrink-0">
+          <i aria-hidden />
           online
         </span>
       </header>
@@ -459,7 +465,7 @@ export function AuthGate({ onSuccess }: AuthGateProps) {
           initial={{ opacity: 0, x: -24 }}
           animate={{ opacity: 1, x: 0 }}
           transition={{ duration: 0.4, ease: 'easeOut' }}
-          className="cap-aurora relative hidden w-[44%] max-w-[620px] flex-col justify-between overflow-hidden bg-gradient-to-br from-[#10315c] via-[#11345f] to-[#123a6b] p-10 text-white lg:flex xl:p-14"
+          className="cap-aurora cap-scanline relative hidden w-[44%] max-w-[620px] flex-col justify-between overflow-hidden bg-gradient-to-br from-[#10315c] via-[#11345f] to-[#123a6b] p-10 text-white lg:flex xl:p-14"
         >
           <div
             aria-hidden
@@ -510,7 +516,8 @@ export function AuthGate({ onSuccess }: AuthGateProps) {
               Monitoramento, resposta a incidentes e trilhas de conscientização — tudo em um único painel
               operado 24/7.
             </motion.p>
-            <ul className="mt-7 space-y-3">
+            <div aria-hidden className="cap-divider relative mb-7 opacity-60" />
+            <ul className="space-y-3">
               {FEATURES.map((f, i) => (
                 <motion.li
                   key={f.label}
@@ -522,7 +529,7 @@ export function AuthGate({ onSuccess }: AuthGateProps) {
                   <span className="cap-skew-plate flex size-10 shrink-0 items-center justify-center">
                     <f.icon className="size-5 text-[var(--cap-cyan)]" />
                   </span>
-                  <div>
+                  <div className="cap-list-item">
                     <p className="text-sm font-bold text-white">{f.label}</p>
                     <p className="text-xs text-[#a9c8ec]">{f.desc}</p>
                   </div>
@@ -549,20 +556,30 @@ export function AuthGate({ onSuccess }: AuthGateProps) {
             transition={{ duration: 0.35, ease: 'easeOut' }}
             className="w-full max-w-[460px]"
           >
-            <div className="cap-panel p-6 sm:p-8">
-              <div className="mb-5 flex items-center gap-3">
-                <CapShield size={46} />
-                <div>
-                  <p className="cap-logo text-xl leading-none">CAPYBER</p>
-                  <p className="mt-1 text-xs font-semibold text-[var(--cap-dim)]">
-                    Acesse o centro de operações
-                  </p>
+            <div className="cap-glass-card cap-view-enter p-6 sm:p-8">
+              <div className="mb-5">
+                <p className="cap-eyebrow">Acesso seguro · CAPYBER SOC</p>
+                <div className="mt-3 flex items-center gap-3">
+                  <span className="cap-float-slow inline-flex">
+                    <CapShield size={46} />
+                  </span>
+                  <div>
+                    <p className="cap-hero-title font-display text-xl font-extrabold italic leading-none tracking-wide">
+                      CAPYBER
+                    </p>
+                    <p className="mt-1 text-xs font-semibold text-[var(--cap-dim)]">
+                      Acesse o centro de operações
+                    </p>
+                  </div>
                 </div>
               </div>
 
               {offline && (
-                <Alert role="alert" className="mb-4 border-[var(--cap-orange)]/50">
-                  <X className="size-4" />
+                <Alert
+                  role="alert"
+                  className="cap-fade-in mb-4 border-[var(--cap-orange)]/50 bg-[var(--cap-yellow)]/10"
+                >
+                  <WifiOff aria-hidden className="size-4 text-[var(--cap-orange)]" />
                   <AlertDescription>
                     Sem conexão com o servidor. Verifique sua internet — os formulários continuarão
                     disponíveis para nova tentativa.
@@ -570,8 +587,8 @@ export function AuthGate({ onSuccess }: AuthGateProps) {
                 </Alert>
               )}
               {globalError && (
-                <Alert role="alert" variant="destructive" className="mb-4 border-[var(--cap-danger)]/40">
-                  <X className="size-4" />
+                <Alert role="alert" variant="destructive" className="cap-fade-in mb-4 border-[var(--cap-danger)]/40">
+                  <AlertTriangle aria-hidden className="size-4" />
                   <AlertDescription>{globalError}</AlertDescription>
                 </Alert>
               )}
@@ -583,9 +600,15 @@ export function AuthGate({ onSuccess }: AuthGateProps) {
                   setGlobalError(null)
                 }}
               >
-                <TabsList className="grid w-full grid-cols-2">
-                  <TabsTrigger value="entrar">Entrar</TabsTrigger>
-                  <TabsTrigger value="criar">Criar conta</TabsTrigger>
+                <TabsList className="cap-glass-deep grid h-[51px] w-full grid-cols-2 rounded-xl border border-[var(--cap-border)]">
+                  <TabsTrigger value="entrar">
+                    <LogIn aria-hidden />
+                    Entrar
+                  </TabsTrigger>
+                  <TabsTrigger value="criar">
+                    <UserPlus aria-hidden />
+                    Criar conta
+                  </TabsTrigger>
                 </TabsList>
 
                 <TabsContent value="entrar" className="mt-5">
@@ -597,7 +620,7 @@ export function AuthGate({ onSuccess }: AuthGateProps) {
                         animate={{ opacity: 1, x: 0 }}
                         exit={{ opacity: 0, x: -26 }}
                         transition={{ duration: 0.25 }}
-                        className="space-y-4"
+                        className="cap-stagger space-y-4"
                       >
                         <div className="flex items-center gap-3">
                           <span className="cap-skew-plate flex size-10 shrink-0 items-center justify-center">
@@ -618,14 +641,15 @@ export function AuthGate({ onSuccess }: AuthGateProps) {
                             onChange={setCode}
                             disabled={mfaBusy}
                             autoFocus
-                            containerClassName="gap-2"
+                            aria-label="Código de verificação de 6 dígitos"
+                            containerClassName="gap-2.5"
                           >
                             <InputOTPGroup>
                               {[0, 1, 2].map((i) => (
                                 <InputOTPSlot
                                   key={i}
                                   index={i}
-                                  className="h-11 w-10 rounded-md border-[var(--cap-border-strong)] text-lg"
+                                  className="cap-mono h-12 w-11 border-2 border-[var(--cap-border-strong)] bg-white/90 text-xl font-bold"
                                 />
                               ))}
                             </InputOTPGroup>
@@ -635,7 +659,7 @@ export function AuthGate({ onSuccess }: AuthGateProps) {
                                 <InputOTPSlot
                                   key={i}
                                   index={i}
-                                  className="h-11 w-10 rounded-md border-[var(--cap-border-strong)] text-lg"
+                                  className="cap-mono h-12 w-11 border-2 border-[var(--cap-border-strong)] bg-white/90 text-xl font-bold"
                                 />
                               ))}
                             </InputOTPGroup>
@@ -643,15 +667,15 @@ export function AuthGate({ onSuccess }: AuthGateProps) {
                         </div>
 
                         {mfaError && (
-                          <Alert role="alert" variant="destructive" className="border-[var(--cap-danger)]/40">
-                            <X className="size-4" />
+                          <Alert role="alert" variant="destructive" className="cap-fade-in border-[var(--cap-danger)]/40">
+                            <AlertTriangle aria-hidden className="size-4" />
                             <AlertDescription>{mfaError}</AlertDescription>
                           </Alert>
                         )}
 
                         <Button
                           type="button"
-                          className="cap-btn-primary w-full"
+                          className="cap-btn-primary h-11 w-full"
                           onClick={() => void submitMfa()}
                           disabled={mfaBusy || code.length !== 6}
                         >
@@ -663,7 +687,7 @@ export function AuthGate({ onSuccess }: AuthGateProps) {
                           <button
                             type="button"
                             onClick={backToLogin}
-                            className="flex items-center gap-1 text-xs font-semibold text-[var(--cap-dim)] transition hover:text-[var(--cap-cyan)]"
+                            className="inline-flex min-h-[44px] items-center gap-1 px-1 text-xs font-semibold text-[var(--cap-dim)] transition hover:text-[var(--cap-cyan)]"
                           >
                             <ArrowLeft className="size-3.5" /> Voltar
                           </button>
@@ -680,40 +704,50 @@ export function AuthGate({ onSuccess }: AuthGateProps) {
                         exit={{ opacity: 0, x: 26 }}
                         transition={{ duration: 0.25 }}
                         onSubmit={(e) => void submitLogin(e)}
-                        className="space-y-4"
+                        className="cap-stagger space-y-4"
                         noValidate
                       >
                         <div className="space-y-1.5">
                           <Label htmlFor="login-email" className="text-[var(--cap-text)]">
                             E-mail
                           </Label>
-                          <Input
-                            id="login-email"
-                            type="email"
-                            inputMode="email"
-                            autoComplete="email"
-                            placeholder="operador@empresa.com"
-                            className="cap-input"
-                            value={email}
-                            onChange={(e) => {
-                              setEmail(e.target.value)
-                              if (loginError) setLoginError(null)
-                            }}
-                            disabled={busy}
-                            required
-                          />
+                          <div className="relative">
+                            <Mail
+                              aria-hidden
+                              className="pointer-events-none absolute left-3.5 top-1/2 size-4 -translate-y-1/2 text-[var(--cap-dim)]"
+                            />
+                            <Input
+                              id="login-email"
+                              type="email"
+                              inputMode="email"
+                              autoComplete="email"
+                              placeholder="operador@empresa.com"
+                              className="cap-input h-11 pl-11"
+                              value={email}
+                              onChange={(e) => {
+                                setEmail(e.target.value)
+                                if (loginError) setLoginError(null)
+                              }}
+                              disabled={busy}
+                              required
+                            />
+                          </div>
                         </div>
                         <div className="space-y-1.5">
                           <Label htmlFor="login-pw" className="text-[var(--cap-text)]">
                             Senha
                           </Label>
                           <div className="relative">
+                            <KeyRound
+                              aria-hidden
+                              className="pointer-events-none absolute left-3.5 top-1/2 size-4 -translate-y-1/2 text-[var(--cap-dim)]"
+                            />
                             <Input
                               id="login-pw"
                               type={showPw ? 'text' : 'password'}
                               autoComplete="current-password"
                               placeholder="Sua senha"
-                              className="cap-input pr-11"
+                              className="cap-input h-11 pl-11 pr-12"
                               value={password}
                               onChange={(e) => {
                                 setPassword(e.target.value)
@@ -727,7 +761,7 @@ export function AuthGate({ onSuccess }: AuthGateProps) {
                               onClick={() => setShowPw((s) => !s)}
                               aria-label={showPw ? 'Ocultar senha' : 'Mostrar senha'}
                               title={showPw ? 'Ocultar senha' : 'Mostrar senha'}
-                              className="absolute right-1.5 top-1/2 -translate-y-1/2 rounded-md p-2 text-[var(--cap-dim)] transition hover:bg-[var(--cap-panel-raised)] hover:text-[var(--cap-cyan)]"
+                              className="absolute right-1 top-1/2 -translate-y-1/2 rounded-lg p-3.5 text-[var(--cap-dim)] transition hover:bg-[var(--cap-panel-raised)] hover:text-[var(--cap-cyan)]"
                             >
                               {showPw ? <EyeOff className="size-4" /> : <Eye className="size-4" />}
                             </button>
@@ -735,13 +769,13 @@ export function AuthGate({ onSuccess }: AuthGateProps) {
                         </div>
 
                         {loginError && (
-                          <Alert role="alert" variant="destructive" className="border-[var(--cap-danger)]/40">
-                            <X className="size-4" />
+                          <Alert role="alert" variant="destructive" className="cap-fade-in border-[var(--cap-danger)]/40">
+                            <AlertTriangle aria-hidden className="size-4" />
                             <AlertDescription>{loginError}</AlertDescription>
                           </Alert>
                         )}
 
-                        <Button type="submit" className="cap-btn-primary w-full" disabled={busy}>
+                        <Button type="submit" className="cap-btn-primary h-11 w-full" disabled={busy}>
                           {busy ? <Loader2 className="animate-spin" /> : <LogIn />}
                           {busy ? 'Verificando…' : 'Entrar'}
                         </Button>
@@ -751,46 +785,58 @@ export function AuthGate({ onSuccess }: AuthGateProps) {
                 </TabsContent>
 
                 <TabsContent value="criar" className="mt-5">
-                  <form onSubmit={(e) => void submitRegister(e)} className="space-y-3.5" noValidate>
+                  <form onSubmit={(e) => void submitRegister(e)} className="cap-stagger space-y-3.5" noValidate>
                     <div className="space-y-1.5">
                       <Label htmlFor="reg-name" className="text-[var(--cap-text)]">
                         Nome
                       </Label>
-                      <Input
-                        id="reg-name"
-                        type="text"
-                        autoComplete="name"
-                        maxLength={60}
-                        placeholder="Seu nome completo"
-                        className="cap-input"
-                        value={name}
-                        onChange={(e) => {
-                          setName(e.target.value)
-                          if (regError) setRegError(null)
-                        }}
-                        disabled={regBusy}
-                        required
-                      />
+                      <div className="relative">
+                        <UserRound
+                          aria-hidden
+                          className="pointer-events-none absolute left-3.5 top-1/2 size-4 -translate-y-1/2 text-[var(--cap-dim)]"
+                        />
+                        <Input
+                          id="reg-name"
+                          type="text"
+                          autoComplete="name"
+                          maxLength={60}
+                          placeholder="Seu nome completo"
+                          className="cap-input h-11 pl-11"
+                          value={name}
+                          onChange={(e) => {
+                            setName(e.target.value)
+                            if (regError) setRegError(null)
+                          }}
+                          disabled={regBusy}
+                          required
+                        />
+                      </div>
                     </div>
                     <div className="space-y-1.5">
                       <Label htmlFor="reg-email" className="text-[var(--cap-text)]">
                         E-mail
                       </Label>
-                      <Input
-                        id="reg-email"
-                        type="email"
-                        inputMode="email"
-                        autoComplete="email"
-                        placeholder="operador@empresa.com"
-                        className="cap-input"
-                        value={regEmail}
-                        onChange={(e) => {
-                          setRegEmail(e.target.value)
-                          if (regError) setRegError(null)
-                        }}
-                        disabled={regBusy}
-                        required
-                      />
+                      <div className="relative">
+                        <Mail
+                          aria-hidden
+                          className="pointer-events-none absolute left-3.5 top-1/2 size-4 -translate-y-1/2 text-[var(--cap-dim)]"
+                        />
+                        <Input
+                          id="reg-email"
+                          type="email"
+                          inputMode="email"
+                          autoComplete="email"
+                          placeholder="operador@empresa.com"
+                          className="cap-input h-11 pl-11"
+                          value={regEmail}
+                          onChange={(e) => {
+                            setRegEmail(e.target.value)
+                            if (regError) setRegError(null)
+                          }}
+                          disabled={regBusy}
+                          required
+                        />
+                      </div>
                     </div>
 
                     <div className="space-y-1.5">
@@ -802,7 +848,7 @@ export function AuthGate({ onSuccess }: AuthGateProps) {
                           type="button"
                           variant="ghost"
                           size="sm"
-                          className="h-7 gap-1 px-2 text-[11px] font-bold text-[var(--cap-cyan)] hover:text-[var(--cap-cyan)]"
+                          className="min-h-[44px] gap-1 px-3 text-[11px] font-bold text-[var(--cap-cyan)] hover:text-[var(--cap-cyan)]"
                           onClick={generateStrong}
                           disabled={regBusy}
                         >
@@ -811,12 +857,16 @@ export function AuthGate({ onSuccess }: AuthGateProps) {
                         </Button>
                       </div>
                       <div className="relative">
+                        <KeyRound
+                          aria-hidden
+                          className="pointer-events-none absolute left-3.5 top-1/2 size-4 -translate-y-1/2 text-[var(--cap-dim)]"
+                        />
                         <Input
                           id="reg-pw"
                           type={showRegPw ? 'text' : 'password'}
                           autoComplete="new-password"
                           placeholder="Mínimo 12 caracteres"
-                          className="cap-input pr-11"
+                          className="cap-input h-11 pl-11 pr-12"
                           value={pw}
                           onChange={(e) => {
                             setPw(e.target.value)
@@ -830,7 +880,7 @@ export function AuthGate({ onSuccess }: AuthGateProps) {
                           onClick={() => setShowRegPw((s) => !s)}
                           aria-label={showRegPw ? 'Ocultar senha' : 'Mostrar senha'}
                           title={showRegPw ? 'Ocultar senha' : 'Mostrar senha'}
-                          className="absolute right-1.5 top-1/2 -translate-y-1/2 rounded-md p-2 text-[var(--cap-dim)] transition hover:bg-[var(--cap-panel-raised)] hover:text-[var(--cap-cyan)]"
+                          className="absolute right-1 top-1/2 -translate-y-1/2 rounded-lg p-3.5 text-[var(--cap-dim)] transition hover:bg-[var(--cap-panel-raised)] hover:text-[var(--cap-cyan)]"
                         >
                           {showRegPw ? <EyeOff className="size-4" /> : <Eye className="size-4" />}
                         </button>
@@ -851,7 +901,8 @@ export function AuthGate({ onSuccess }: AuthGateProps) {
                           ))}
                         </div>
                         <span
-                          className="cap-mono text-[10px] font-bold tracking-wider"
+                          key={check.score}
+                          className="cap-num-pop cap-mono text-[10px] font-bold tracking-wider"
                           style={{ color: pw.length > 0 ? METER_COLORS[check.score] : 'var(--cap-faint)' }}
                         >
                           {pw.length > 0 ? check.label : 'POLÍTICA FORTE'}
@@ -879,40 +930,46 @@ export function AuthGate({ onSuccess }: AuthGateProps) {
                       <Label htmlFor="reg-confirm" className="text-[var(--cap-text)]">
                         Confirmar senha
                       </Label>
-                      <Input
-                        id="reg-confirm"
-                        type={showRegPw ? 'text' : 'password'}
-                        autoComplete="new-password"
-                        placeholder="Repita a senha"
-                        className="cap-input"
-                        value={confirmPw}
-                        onChange={(e) => {
-                          setConfirmPw(e.target.value)
-                          if (regError) setRegError(null)
-                        }}
-                        disabled={regBusy}
-                        required
-                      />
+                      <div className="relative">
+                        <Lock
+                          aria-hidden
+                          className="pointer-events-none absolute left-3.5 top-1/2 size-4 -translate-y-1/2 text-[var(--cap-dim)]"
+                        />
+                        <Input
+                          id="reg-confirm"
+                          type={showRegPw ? 'text' : 'password'}
+                          autoComplete="new-password"
+                          placeholder="Repita a senha"
+                          className="cap-input h-11 pl-11"
+                          value={confirmPw}
+                          onChange={(e) => {
+                            setConfirmPw(e.target.value)
+                            if (regError) setRegError(null)
+                          }}
+                          disabled={regBusy}
+                          required
+                        />
+                      </div>
                       {mismatch && (
-                        <p role="alert" className="text-[11px] font-semibold text-[var(--cap-danger)]">
+                        <p role="alert" className="cap-fade-in text-[11px] font-semibold text-[var(--cap-danger)]">
                           As senhas não coincidem.
                         </p>
                       )}
                       {!mismatch && confirmPw.length > 0 && confirmPw === pw && (
-                        <p className="flex items-center gap-1 text-[11px] font-semibold text-[#166b34]">
+                        <p className="cap-fade-in flex items-center gap-1 text-[11px] font-semibold text-[#166b34]">
                           <Check className="size-3" /> As senhas coincidem.
                         </p>
                       )}
                     </div>
 
                     {regError && (
-                      <Alert role="alert" variant="destructive" className="border-[var(--cap-danger)]/40">
-                        <X className="size-4" />
+                      <Alert role="alert" variant="destructive" className="cap-fade-in border-[var(--cap-danger)]/40">
+                        <AlertTriangle aria-hidden className="size-4" />
                         <AlertDescription>{regError}</AlertDescription>
                       </Alert>
                     )}
 
-                    <Button type="submit" className="cap-btn-primary w-full" disabled={regBusy || mismatch}>
+                    <Button type="submit" className="cap-btn-primary h-11 w-full" disabled={regBusy || mismatch}>
                       {regBusy ? <Loader2 className="animate-spin" /> : <UserPlus />}
                       {regBusy ? 'Criando conta…' : 'Criar conta'}
                     </Button>
@@ -922,31 +979,47 @@ export function AuthGate({ onSuccess }: AuthGateProps) {
             </div>
 
             {/* conta demo + visitante */}
-            <div className="mt-5 text-center">
+            <div aria-hidden className="cap-divider mt-6" />
+            <div className="cap-stagger mt-4">
+              <p className="cap-mono text-center text-[10px] font-bold uppercase tracking-[0.22em] text-[var(--cap-faint)]">
+                Acesso rápido
+              </p>
               <Button
                 type="button"
                 variant="outline"
-                className="w-full border-2 border-[var(--cap-border)] bg-white/80 font-bold text-[var(--cap-bright)] hover:border-[var(--cap-cyan-soft)] hover:bg-white"
+                className="cap-btn-ghost mt-3 h-11 w-full border-0"
                 onClick={() => void enterDemo()}
                 disabled={demoBusy}
               >
                 {demoBusy ? <Loader2 className="animate-spin" /> : <Zap className="text-[var(--cap-orange)]" />}
                 {demoBusy ? 'Preparando conta demo…' : 'Acessar com conta demo'}
               </Button>
-              <button
+              <Button
                 type="button"
+                variant="outline"
+                className="cap-btn-steel mt-2.5 h-11 w-full border-0"
                 onClick={() => onSuccessRef.current(null)}
-                className="mt-2.5 text-xs font-semibold text-[var(--cap-dim)] underline-offset-4 transition hover:text-[var(--cap-cyan)] hover:underline"
               >
+                <UserRound className="size-4" />
                 Explorar como visitante
-              </button>
+              </Button>
             </div>
 
             {/* faixa de segurança */}
-            <p className="cap-mono mt-6 flex items-center justify-center gap-1.5 text-center text-[10px] uppercase tracking-wide text-[var(--cap-faint)]">
-              <Lock className="size-3 shrink-0" />
-              Conexão protegida · Senhas com bcrypt · Sessões revogáveis
-            </p>
+            <div className="cap-stagger mt-6 flex flex-wrap items-center justify-center gap-2">
+              <span className="cap-badge-soft">
+                <i aria-hidden />
+                criptografia bcrypt
+              </span>
+              <span className="cap-badge-soft">
+                <i aria-hidden />
+                MFA TOTP
+              </span>
+              <span className="cap-badge-soft">
+                <i aria-hidden />
+                dados locais
+              </span>
+            </div>
           </motion.div>
         </main>
       </div>

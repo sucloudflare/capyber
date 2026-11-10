@@ -1,0 +1,956 @@
+     1→     1→'use client'
+     2→     2→
+     3→     3→// CAPYBER — AuthGate: portal de entrada em tela cheia (login, cadastro, MFA,
+     4→     4→// conta demo e modo visitante) com visual enterprise estilo Microsoft/Okta.
+     5→     5→
+     6→     6→import * as React from 'react'
+     7→     7→
+     8→     8→import { AnimatePresence, motion } from 'framer-motion'
+     9→     9→import {
+    10→    10→  ArrowLeft,
+    11→    11→  Check,
+    12→    12→  Eye,
+    13→    13→  EyeOff,
+    14→    14→  Fingerprint,
+    15→    15→  Gauge,
+    16→    16→  KeyRound,
+    17→    17→  Loader2,
+    18→    18→  Lock,
+    19→    19→  LogIn,
+    20→    20→  Radar,
+    21→    21→  Scale,
+    22→    22→  ShieldCheck,
+    23→    23→  UserPlus,
+    24→    24→  Wand2,
+    25→    25→  X,
+    26→    26→  Zap,
+    27→    27→} from 'lucide-react'
+    28→    28→
+    29→    29→import { CapShield, GateSpiral } from '@/components/art'
+    30→    30→import type { SafeUserLike } from './user-menu'
+    31→    31→import { Alert, AlertDescription } from '@/components/ui/alert'
+    32→    32→import { Button } from '@/components/ui/button'
+    33→    33→import { Input } from '@/components/ui/input'
+    34→    34→import { InputOTP, InputOTPGroup, InputOTPSeparator, InputOTPSlot } from '@/components/ui/input-otp'
+    35→    35→import { Label } from '@/components/ui/label'
+    36→    36→import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
+    37→    37→import { useToast } from '@/hooks/use-toast'
+    38→    38→import { checkPassword, passwordRequirements, suggestPassword } from '@/lib/password-policy'
+    39→    39→import { cn } from '@/lib/utils'
+    40→    40→
+    41→    41→/* ─────────── API pública ─────────── */
+    42→    42→
+    43→    43→export interface AuthGateProps {
+    44→    44→  /**
+    45→    45→   * Chamado quando o fluxo de autenticação conclui:
+    46→    46→   * - com o usuário autenticado (login, cadastro, demo, sessão restaurada);
+    47→    47→   * - com `null` quando o operador escolhe "Explorar como visitante".
+    48→    48→   */
+    49→    49→  onSuccess: (user: SafeUserLike | null) => void
+    50→    50→}
+    51→    51→
+    52→    52→/* ─────────── helpers ─────────── */
+    53→    53→
+    54→    54→const OFFLINE_MSG =
+    55→    55→  'Não foi possível conectar ao servidor. Verifique sua conexão e tente novamente.'
+    56→    56→
+    57→    57→const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/
+    58→    58→
+    59→    59→const sleep = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms))
+    60→    60→
+    61→    61→async function postJSON(
+    62→    62→  url: string,
+    63→    63→  body: Record<string, unknown>,
+    64→    64→): Promise<{ ok: boolean; status: number; data: Record<string, unknown> }> {
+    65→    65→  const res = await fetch(url, {
+    66→    66→    method: 'POST',
+    67→    67→    headers: { 'Content-Type': 'application/json' },
+    68→    68→    body: JSON.stringify(body),
+    69→    69→  })
+    70→    70→  const data = (await res.json().catch(() => ({}))) as Record<string, unknown>
+    71→    71→  return { ok: res.ok, status: res.status, data }
+    72→    72→}
+    73→    73→
+    74→    74→function asUser(data: Record<string, unknown>): SafeUserLike | null {
+    75→    75→  const u = data.user
+    76→    76→  if (u && typeof u === 'object' && !Array.isArray(u)) {
+    77→    77→    const o = u as Record<string, unknown>
+    78→    78→    if (typeof o.id === 'string' && typeof o.email === 'string') {
+    79→    79→      const email = o.email
+    80→    80→      return {
+    81→    81→        id: o.id,
+    82→    82→        email,
+    83→    83→        name: typeof o.name === 'string' && o.name ? o.name : email.split('@')[0] || 'Operador',
+    84→    84→        mfaEnabled: o.mfaEnabled === true,
+    85→    85→        createdAt: typeof o.createdAt === 'string' ? o.createdAt : new Date().toISOString(),
+    86→    86→        lastLoginAt: typeof o.lastLoginAt === 'string' ? o.lastLoginAt : null,
+    87→    87→        isDemo: o.isDemo === true || email.endsWith('@capyber.demo'),
+    88→    88→      }
+    89→    89→    }
+    90→    90→  }
+    91→    91→  return null
+    92→    92→}
+    93→    93→
+    94→    94→function apiError(data: Record<string, unknown>, fallback: string): string {
+    95→    95→  return typeof data.error === 'string' && data.error ? data.error : fallback
+    96→    96→}
+    97→    97→
+    98→    98→async function copyText(text: string): Promise<boolean> {
+    99→    99→  try {
+   100→   100→    if (navigator.clipboard && window.isSecureContext) {
+   101→   101→      await navigator.clipboard.writeText(text)
+   102→   102→      return true
+   103→   103→    }
+   104→   104→  } catch {
+   105→   105→    /* cai no fallback */
+   106→   106→  }
+   107→   107→  try {
+   108→   108→    const ta = document.createElement('textarea')
+   109→   109→    ta.value = text
+   110→   110→    ta.style.position = 'fixed'
+   111→   111→    ta.style.opacity = '0'
+   112→   112→    document.body.appendChild(ta)
+   113→   113→    ta.select()
+   114→   114→    const ok = document.execCommand('copy')
+   115→   115→    document.body.removeChild(ta)
+   116→   116→    return ok
+   117→   117→  } catch {
+   118→   118→    return false
+   119→   119→  }
+   120→   120→}
+   121→   121→
+   122→   122→/* ─────────── dados de branding ─────────── */
+   123→   123→
+   124→   124→const FEATURES = [
+   125→   125→  { icon: Fingerprint, label: 'MFA TOTP', desc: 'Segundo fator de 6 dígitos a cada login' },
+   126→   126→  { icon: KeyRound, label: 'bcrypt · 12 rounds', desc: 'Senhas protegidas com hash lento e salt' },
+   127→   127→  { icon: Radar, label: 'Sessões monitoradas', desc: 'Dispositivos listados e revogáveis a qualquer momento' },
+   128→   128→  { icon: Gauge, label: 'Rate-limit anti brute-force', desc: 'Bloqueio automático após tentativas excessivas' },
+   129→   129→  { icon: Scale, label: 'Conformidade LGPD', desc: 'Dados pessoais tratados conforme a Lei nº 13.709' },
+   130→   130→] as const
+   131→   131→
+   132→   132→const METER_COLORS = [
+   133→   133→  'var(--cap-danger)',
+   134→   134→  'var(--cap-danger)',
+   135→   135→  'var(--cap-orange)',
+   136→   136→  'var(--cap-yellow)',
+   137→   137→  'var(--cap-glow)',
+   138→   138→]
+   139→   139→
+   140→   140→type TabKey = 'entrar' | 'criar'
+   141→   141→
+   142→   142→/* ─────────── componente ─────────── */
+   143→   143→
+   144→   144→export function AuthGate({ onSuccess }: AuthGateProps) {
+   145→   145→  const { toast } = useToast()
+   146→   146→
+   147→   147→  const onSuccessRef = React.useRef(onSuccess)
+   148→   148→  React.useEffect(() => {
+   149→   149→    onSuccessRef.current = onSuccess
+   150→   150→  })
+   151→   151→
+   152→   152→  const [phase, setPhase] = React.useState<'checking' | 'form' | 'mfa'>('checking')
+   153→   153→  const [tab, setTab] = React.useState<TabKey>('entrar')
+   154→   154→  const [offline, setOffline] = React.useState(false)
+   155→   155→  const [globalError, setGlobalError] = React.useState<string | null>(null)
+   156→   156→
+   157→   157→  /* entrar */
+   158→   158→  const [email, setEmail] = React.useState('')
+   159→   159→  const [password, setPassword] = React.useState('')
+   160→   160→  const [showPw, setShowPw] = React.useState(false)
+   161→   161→  const [busy, setBusy] = React.useState(false)
+   162→   162→  const [loginError, setLoginError] = React.useState<string | null>(null)
+   163→   163→
+   164→   164→  /* MFA */
+   165→   165→  const [code, setCode] = React.useState('')
+   166→   166→  const [mfaBusy, setMfaBusy] = React.useState(false)
+   167→   167→  const [mfaError, setMfaError] = React.useState<string | null>(null)
+   168→   168→  const lastTriedCodeRef = React.useRef('')
+   169→   169→  const mfaBusyRef = React.useRef(false)
+   170→   170→  mfaBusyRef.current = mfaBusy
+   171→   171→
+   172→   172→  /* criar conta */
+   173→   173→  const [name, setName] = React.useState('')
+   174→   174→  const [regEmail, setRegEmail] = React.useState('')
+   175→   175→  const [pw, setPw] = React.useState('')
+   176→   176→  const [confirmPw, setConfirmPw] = React.useState('')
+   177→   177→  const [showRegPw, setShowRegPw] = React.useState(false)
+   178→   178→  const [regBusy, setRegBusy] = React.useState(false)
+   179→   179→  const [regError, setRegError] = React.useState<string | null>(null)
+   180→   180→
+   181→   181→  /* demo */
+   182→   182→  const [demoBusy, setDemoBusy] = React.useState(false)
+   183→   183→
+   184→   184→  /* ── restauração de sessão ── */
+   185→   185→  React.useEffect(() => {
+   186→   186→    let alive = true
+   187→   187→    void (async () => {
+   188→   188→      try {
+   189→   189→        const res = await fetch('/api/auth/me', { cache: 'no-store' })
+   190→   190→        if (!alive) return
+   191→   191→        if (res.ok) {
+   192→   192→          const data = (await res.json().catch(() => ({}))) as { user?: SafeUserLike | null }
+   193→   193→          if (data.user) {
+   194→   194→            await sleep(650) // deixa o splash "Restaurando sessão…" ser percebido
+   195→   195→            if (!alive) return
+   196→   196→            onSuccessRef.current(data.user)
+   197→   197→            return
+   198→   198→          }
+   199→   199→        }
+   200→   200→        setPhase('form')
+   201→   201→      } catch {
+   202→   202→        if (!alive) return
+   203→   203→        setOffline(true)
+   204→   204→        setPhase('form')
+   205→   205→      }
+   206→   206→    })()
+   207→   207→    return () => {
+   208→   208→      alive = false
+   209→   209→    }
+   210→   210→  }, [])
+   211→   211→
+   212→   212→  /* ── entrar ── */
+   213→   213→  async function submitLogin(e?: React.FormEvent) {
+   214→   214→    e?.preventDefault()
+   215→   215→    if (busy) return
+   216→   216→    setLoginError(null)
+   217→   217→    setGlobalError(null)
+   218→   218→    if (!email.trim() || !password) {
+   219→   219→      setLoginError('Informe e-mail e senha.')
+   220→   220→      return
+   221→   221→    }
+   222→   222→    setBusy(true)
+   223→   223→    try {
+   224→   224→      const { ok, status, data } = await postJSON('/api/auth/login', {
+   225→   225→        email: email.trim(),
+   226→   226→        password,
+   227→   227→      })
+   228→   228→      if (data.mfaRequired === true) {
+   229→   229→        setCode('')
+   230→   230→        lastTriedCodeRef.current = ''
+   231→   231→        setPhase('mfa')
+   232→   232→        return
+   233→   233→      }
+   234→   234→      if (!ok) {
+   235→   235→        setLoginError(apiError(data, status === 429 ? 'Muitas tentativas. Aguarde e tente novamente.' : 'E-mail ou senha incorretos.'))
+   236→   236→        return
+   237→   237→      }
+   238→   238→      const u = asUser(data)
+   239→   239→      if (u) {
+   240→   240→        onSuccessRef.current(u)
+   241→   241→        return
+   242→   242→      }
+   243→   243→      setLoginError('Resposta inesperada do servidor. Tente novamente.')
+   244→   244→    } catch {
+   245→   245→      setLoginError(OFFLINE_MSG)
+   246→   246→    } finally {
+   247→   247→      setBusy(false)
+   248→   248→    }
+   249→   249→  }
+   250→   250→
+   251→   251→  /* ── MFA ── */
+   252→   252→  async function submitMfa() {
+   253→   253→    if (mfaBusy) return
+   254→   254→    if (code.length !== 6) {
+   255→   255→      setMfaError('Digite os 6 dígitos do código.')
+   256→   256→      return
+   257→   257→    }
+   258→   258→    setMfaError(null)
+   259→   259→    setMfaBusy(true)
+   260→   260→    try {
+   261→   261→      const { ok, data } = await postJSON('/api/auth/login', {
+   262→   262→        email: email.trim(),
+   263→   263→        password,
+   264→   264→        code,
+   265→   265→      })
+   266→   266→      if (data.mfaRequired === true && !ok) {
+   267→   267→        setMfaError(apiError(data, 'Código MFA inválido ou expirado.'))
+   268→   268→        return
+   269→   269→      }
+   270→   270→      if (!ok) {
+   271→   271→        setPhase('form')
+   272→   272→        setLoginError(apiError(data, 'Não foi possível entrar.'))
+   273→   273→        return
+   274→   274→      }
+   275→   275→      const u = asUser(data)
+   276→   276→      if (u) {
+   277→   277→        onSuccessRef.current(u)
+   278→   278→        return
+   279→   279→      }
+   280→   280→      setMfaError('Resposta inesperada do servidor. Tente novamente.')
+   281→   281→    } catch {
+   282→   282→      setMfaError(OFFLINE_MSG)
+   283→   283→    } finally {
+   284→   284→      setMfaBusy(false)
+   285→   285→    }
+   286→   286→  }
+   287→   287→
+   288→   288→  // envio automático quando o código atinge 6 dígitos
+   289→   289→  React.useEffect(() => {
+   290→   290→    if (phase !== 'mfa') return
+   291→   291→    if (code.length !== 6) {
+   292→   292→      lastTriedCodeRef.current = ''
+   293→   293→      return
+   294→   294→    }
+   295→   295→    if (lastTriedCodeRef.current === code || mfaBusyRef.current) return
+   296→   296→    lastTriedCodeRef.current = code
+   297→   297→    void submitMfa()
+   298→   298→    // eslint-disable-next-line react-hooks/exhaustive-deps
+   299→   299→  }, [code, phase])
+   300→   300→
+   301→   301→  function backToLogin() {
+   302→   302→    setPhase('form')
+   303→   303→    setCode('')
+   304→   304→    setMfaError(null)
+   305→   305→  }
+   306→   306→
+   307→   307→  /* ── criar conta ── */
+   308→   308→  const check = checkPassword(pw)
+   309→   309→  const reqs = passwordRequirements(pw)
+   310→   310→  const filled = pw.length === 0 ? 0 : Math.max(1, check.score)
+   311→   311→  const mismatch = confirmPw.length > 0 && confirmPw !== pw
+   312→   312→
+   313→   313→  async function submitRegister(e: React.FormEvent) {
+   314→   314→    e.preventDefault()
+   315→   315→    if (regBusy) return
+   316→   316→    setRegError(null)
+   317→   317→    setGlobalError(null)
+   318→   318→    if (name.trim().length < 2) {
+   319→   319→      setRegError('Informe seu nome (2+ letras).')
+   320→   320→      return
+   321→   321→    }
+   322→   322→    if (!EMAIL_RE.test(regEmail.trim())) {
+   323→   323→      setRegError('Informe um e-mail válido.')
+   324→   324→      return
+   325→   325→    }
+   326→   326→    if (!check.ok) {
+   327→   327→      setRegError('A senha não atende à política forte. Revise os requisitos abaixo.')
+   328→   328→      return
+   329→   329→    }
+   330→   330→    if (!confirmPw) {
+   331→   331→      setRegError('Confirme a senha no último campo.')
+   332→   332→      return
+   333→   333→    }
+   334→   334→    if (mismatch) {
+   335→   335→      setRegError('As senhas não coincidem.')
+   336→   336→      return
+   337→   337→    }
+   338→   338→    setRegBusy(true)
+   339→   339→    try {
+   340→   340→      const { ok, data } = await postJSON('/api/auth/register', {
+   341→   341→        name: name.trim(),
+   342→   342→        email: regEmail.trim(),
+   343→   343→        password: pw,
+   344→   344→      })
+   345→   345→      if (!ok) {
+   346→   346→        const issues = Array.isArray(data.issues)
+   347→   347→          ? (data.issues as unknown[]).filter((i): i is string => typeof i === 'string')
+   348→   348→          : []
+   349→   349→        setRegError([apiError(data, 'Não foi possível criar a conta.'), ...issues].join(' '))
+   350→   350→        return
+   351→   351→      }
+   352→   352→      const u = asUser(data)
+   353→   353→      if (u) {
+   354→   354→        toast({ title: 'Conta criada', description: 'Bem-vindo(a) ao CAPYBER SOC!' })
+   355→   355→        onSuccessRef.current(u)
+   356→   356→        return
+   357→   357→      }
+   358→   358→      setRegError('Resposta inesperada do servidor. Tente novamente.')
+   359→   359→    } catch {
+   360→   360→      setRegError(OFFLINE_MSG)
+   361→   361→    } finally {
+   362→   362→      setRegBusy(false)
+   363→   363→    }
+   364→   364→  }
+   365→   365→
+   366→   366→  function generateStrong() {
+   367→   367→    const strong = suggestPassword(16)
+   368→   368→    setPw(strong)
+   369→   369→    setConfirmPw(strong)
+   370→   370→    setRegError(null)
+   371→   371→    void copyText(strong).then((copied) => {
+   372→   372→      toast({
+   373→   373→        title: 'Senha forte gerada',
+   374→   374→        description: copied
+   375→   375→          ? 'Copiada para a área de transferência — guarde em um gerenciador de senhas.'
+   376→   376→          : 'Não foi possível copiar automaticamente. Copie antes de enviar o formulário.',
+   377→   377→      })
+   378→   378→    })
+   379→   379→  }
+   380→   380→
+   381→   381→  /* ── demo ── */
+   382→   382→  async function enterDemo() {
+   383→   383→    if (demoBusy) return
+   384→   384→    setDemoBusy(true)
+   385→   385→    setGlobalError(null)
+   386→   386→    try {
+   387→   387→      const { ok, data } = await postJSON('/api/auth/demo', {})
+   388→   388→      if (!ok) {
+   389→   389→        setGlobalError(apiError(data, 'Não foi possível iniciar a conta demo.'))
+   390→   390→        return
+   391→   391→      }
+   392→   392→      const u = asUser(data)
+   393→   393→      if (u) {
+   394→   394→        onSuccessRef.current(u)
+   395→   395→        return
+   396→   396→      }
+   397→   397→      setGlobalError('Resposta inesperada do servidor. Tente novamente.')
+   398→   398→    } catch {
+   399→   399→      setGlobalError(OFFLINE_MSG)
+   400→   400→    } finally {
+   401→   401→      setDemoBusy(false)
+   402→   402→    }
+   403→   403→  }
+   404→   404→
+   405→   405→  /* ── splash de restauração ── */
+   406→   406→  if (phase === 'checking') {
+   407→   407→    return (
+   408→   408→      <div className="flex min-h-screen flex-col items-center justify-center gap-5 bg-gradient-to-br from-[#10315c] via-[#11345f] to-[#123a6b] px-6 text-white">
+   409→   409→        <GateSpiral size={88} spin />
+   410→   410→        <div className="text-center">
+   411→   411→          <p className="font-display text-lg font-bold tracking-wide">Restaurando sessão…</p>
+   412→   412→          <p className="cap-mono mt-1 text-[10px] uppercase tracking-[0.28em] text-[#9cc4ef]">
+   413→   413→            CAPYBER SOC · verificação de credenciais
+   414→   414→          </p>
+   415→   415→        </div>
+   416→   416→      </div>
+   417→   417→    )
+   418→   418→  }
+   419→   419→
+   420→   420→  /* ── portal completo ── */
+   421→   421→  return (
+   422→   422→    <motion.div
+   423→   423→      initial={{ opacity: 0 }}
+   424→   424→      animate={{ opacity: 1 }}
+   425→   425→      transition={{ duration: 0.3 }}
+   426→   426→      className="flex min-h-screen flex-col bg-[var(--cap-bg-solid)] lg:flex-row"
+   427→   427→    >
+   428→   428→      {/* header compacto (mobile) */}
+   429→   429→      <header className="cap-aurora relative flex items-center gap-3 overflow-hidden border-b-2 border-[#0b2749] bg-gradient-to-r from-[#10315c] to-[#123a6b] px-4 py-3 lg:hidden">
+   430→   430→        <div
+   431→   431→          aria-hidden
+   432→   432→          className="absolute inset-0 opacity-60"
+   433→   433→          style={{
+   434→   434→            backgroundImage:
+   435→   435→              'linear-gradient(rgba(124,182,236,0.1) 1px, transparent 1px), linear-gradient(90deg, rgba(124,182,236,0.1) 1px, transparent 1px)',
+   436→   436→            backgroundSize: '26px 26px',
+   437→   437→          }}
+   438→   438→        />
+   439→   439→        <motion.div animate={{ y: [0, -4, 0] }} transition={{ duration: 3, repeat: Infinity, ease: 'easeInOut' }} className="relative">
+   440→   440→          <CapShield size={36} />
+   441→   441→        </motion.div>
+   442→   442→        <div className="relative min-w-0">
+   443→   443→          <p className="font-display text-base font-extrabold italic leading-tight tracking-wide text-white">
+   444→   444→            CAPYBER <span className="text-[#ffb24d]">SOC</span>
+   445→   445→          </p>
+   446→   446→          <p className="cap-mono truncate text-[9px] uppercase tracking-[0.22em] text-[#9cc4ef]">
+   447→   447→            Centro de operações de segurança
+   448→   448→          </p>
+   449→   449→        </div>
+   450→   450→        <span className="relative ml-auto flex shrink-0 items-center gap-1.5 rounded-full border border-[#3d6aa5]/70 px-2.5 py-1 text-[10px] font-bold text-[#bfe0ff]">
+   451→   451→          <span className="size-1.5 rounded-full bg-[#2fe06d] shadow-[0_0_6px_#2fe06d]" />
+   452→   452→          online
+   453→   453→        </span>
+   454→   454→      </header>
+   455→   455→
+   456→   456→      <div className="flex flex-1">
+   457→   457→        {/* painel de branding (desktop) */}
+   458→   458→        <motion.aside
+   459→   459→          initial={{ opacity: 0, x: -24 }}
+   460→   460→          animate={{ opacity: 1, x: 0 }}
+   461→   461→          transition={{ duration: 0.4, ease: 'easeOut' }}
+   462→   462→          className="cap-aurora relative hidden w-[44%] max-w-[620px] flex-col justify-between overflow-hidden bg-gradient-to-br from-[#10315c] via-[#11345f] to-[#123a6b] p-10 text-white lg:flex xl:p-14"
+   463→   463→        >
+   464→   464→          <div
+   465→   465→            aria-hidden
+   466→   466→            className="absolute inset-0"
+   467→   467→            style={{
+   468→   468→              backgroundImage:
+   469→   469→                'linear-gradient(rgba(124,182,236,0.09) 1px, transparent 1px), linear-gradient(90deg, rgba(124,182,236,0.09) 1px, transparent 1px)',
+   470→   470→              backgroundSize: '36px 36px',
+   471→   471→            }}
+   472→   472→          />
+   473→   473→          <div aria-hidden className="absolute -left-24 top-1/3 size-[420px] rounded-full bg-[#2f7fd1]/20 blur-[110px]" />
+   474→   474→          <div aria-hidden className="absolute -right-16 bottom-[-90px] size-[330px] rounded-full bg-[#f5920b]/15 blur-[100px]" />
+   475→   475→
+   476→   476→          <motion.div
+   477→   477→            className="relative flex items-center gap-3"
+   478→   478→            initial={{ opacity: 0, y: -12 }}
+   479→   479→            animate={{ opacity: 1, y: 0 }}
+   480→   480→            transition={{ delay: 0.08, duration: 0.35 }}
+   481→   481→          >
+   482→   482→            <motion.div animate={{ y: [0, -7, 0] }} transition={{ duration: 3.2, repeat: Infinity, ease: 'easeInOut' }}>
+   483→   483→              <CapShield size={58} />
+   484→   484→            </motion.div>
+   485→   485→            <div>
+   486→   486→              <p className="font-display text-2xl font-extrabold italic tracking-wide">
+   487→   487→                CAPYBER <span className="text-[#ffb24d]">SOC</span>
+   488→   488→              </p>
+   489→   489→              <p className="cap-mono text-[10px] uppercase tracking-[0.28em] text-[#9cc4ef]">
+   490→   490→                Centro de operações de segurança
+   491→   491→              </p>
+   492→   492→            </div>
+   493→   493→          </motion.div>
+   494→   494→
+   495→   495→          <div className="relative max-w-[440px]">
+   496→   496→            <motion.h1
+   497→   497→              initial={{ opacity: 0, y: 14 }}
+   498→   498→              animate={{ opacity: 1, y: 0 }}
+   499→   499→              transition={{ delay: 0.12, duration: 0.35 }}
+   500→   500→              className="font-display text-[28px] font-extrabold leading-tight tracking-tight text-white xl:text-[32px]"
+   501→   501→            >
+   502→   502→              Proteção contínua contra ameaças digitais
+   503→   503→            </motion.h1>
+   504→   504→            <motion.p
+   505→   505→              initial={{ opacity: 0, y: 14 }}
+   506→   506→              animate={{ opacity: 1, y: 0 }}
+   507→   507→              transition={{ delay: 0.16, duration: 0.35 }}
+   508→   508→              className="mt-3 text-[15px] leading-relaxed text-[#c9def6]"
+   509→   509→            >
+   510→   510→              Monitoramento, resposta a incidentes e trilhas de conscientização — tudo em um único painel
+   511→   511→              operado 24/7.
+   512→   512→            </motion.p>
+   513→   513→            <ul className="mt-7 space-y-3">
+   514→   514→              {FEATURES.map((f, i) => (
+   515→   515→                <motion.li
+   516→   516→                  key={f.label}
+   517→   517→                  initial={{ opacity: 0, x: -14 }}
+   518→   518→                  animate={{ opacity: 1, x: 0 }}
+   519→   519→                  transition={{ delay: 0.2 + i * 0.07, duration: 0.3 }}
+   520→   520→                  className="flex items-center gap-3"
+   521→   521→                >
+   522→   522→                  <span className="cap-skew-plate flex size-10 shrink-0 items-center justify-center">
+   523→   523→                    <f.icon className="size-5 text-[var(--cap-cyan)]" />
+   524→   524→                  </span>
+   525→   525→                  <div>
+   526→   526→                    <p className="text-sm font-bold text-white">{f.label}</p>
+   527→   527→                    <p className="text-xs text-[#a9c8ec]">{f.desc}</p>
+   528→   528→                  </div>
+   529→   529→                </motion.li>
+   530→   530→              ))}
+   531→   531→            </ul>
+   532→   532→          </div>
+   533→   533→
+   534→   534→          <motion.p
+   535→   535→            initial={{ opacity: 0 }}
+   536→   536→            animate={{ opacity: 1 }}
+   537→   537→            transition={{ delay: 0.55, duration: 0.4 }}
+   538→   538→            className="cap-mono relative text-[10px] uppercase tracking-[0.2em] text-[#7fa6d4]"
+   539→   539→          >
+   540→   540→            LGPD · criptografia em trânsito · auditoria completa
+   541→   541→          </motion.p>
+   542→   542→        </motion.aside>
+   543→   543→
+   544→   544→        {/* área de formulários */}
+   545→   545→        <main className="flex flex-1 items-center justify-center bg-[var(--cap-bg-solid)] px-4 py-10 sm:px-8">
+   546→   546→          <motion.div
+   547→   547→            initial={{ opacity: 0, y: 18 }}
+   548→   548→            animate={{ opacity: 1, y: 0 }}
+   549→   549→            transition={{ duration: 0.35, ease: 'easeOut' }}
+   550→   550→            className="w-full max-w-[460px]"
+   551→   551→          >
+   552→   552→            <div className="cap-panel p-6 sm:p-8">
+   553→   553→              <div className="mb-5 flex items-center gap-3">
+   554→   554→                <CapShield size={46} />
+   555→   555→                <div>
+   556→   556→                  <p className="cap-logo text-xl leading-none">CAPYBER</p>
+   557→   557→                  <p className="mt-1 text-xs font-semibold text-[var(--cap-dim)]">
+   558→   558→                    Acesse o centro de operações
+   559→   559→                  </p>
+   560→   560→                </div>
+   561→   561→              </div>
+   562→   562→
+   563→   563→              {offline && (
+   564→   564→                <Alert role="alert" className="mb-4 border-[var(--cap-orange)]/50">
+   565→   565→                  <X className="size-4" />
+   566→   566→                  <AlertDescription>
+   567→   567→                    Sem conexão com o servidor. Verifique sua internet — os formulários continuarão
+   568→   568→                    disponíveis para nova tentativa.
+   569→   569→                  </AlertDescription>
+   570→   570→                </Alert>
+   571→   571→              )}
+   572→   572→              {globalError && (
+   573→   573→                <Alert role="alert" variant="destructive" className="mb-4 border-[var(--cap-danger)]/40">
+   574→   574→                  <X className="size-4" />
+   575→   575→                  <AlertDescription>{globalError}</AlertDescription>
+   576→   576→                </Alert>
+   577→   577→              )}
+   578→   578→
+   579→   579→              <Tabs
+   580→   580→                value={tab}
+   581→   581→                onValueChange={(v) => {
+   582→   582→                  setTab(v as TabKey)
+   583→   583→                  setGlobalError(null)
+   584→   584→                }}
+   585→   585→              >
+   586→   586→                <TabsList className="grid w-full grid-cols-2">
+   587→   587→                  <TabsTrigger value="entrar">Entrar</TabsTrigger>
+   588→   588→                  <TabsTrigger value="criar">Criar conta</TabsTrigger>
+   589→   589→                </TabsList>
+   590→   590→
+   591→   591→                <TabsContent value="entrar" className="mt-5">
+   592→   592→                  <AnimatePresence mode="wait" initial={false}>
+   593→   593→                    {phase === 'mfa' ? (
+   594→   594→                      <motion.div
+   595→   595→                        key="mfa"
+   596→   596→                        initial={{ opacity: 0, x: 26 }}
+   597→   597→                        animate={{ opacity: 1, x: 0 }}
+   598→   598→                        exit={{ opacity: 0, x: -26 }}
+   599→   599→                        transition={{ duration: 0.25 }}
+   600→   600→                        className="space-y-4"
+   601→   601→                      >
+   602→   602→                        <div className="flex items-center gap-3">
+   603→   603→                          <span className="cap-skew-plate flex size-10 shrink-0 items-center justify-center">
+   604→   604→                            <ShieldCheck className="size-5 text-[var(--cap-cyan)]" />
+   605→   605→                          </span>
+   606→   606→                          <div>
+   607→   607→                            <p className="cap-heading text-base">Verificação em duas etapas</p>
+   608→   608→                            <p className="truncate text-xs text-[var(--cap-dim)]">
+   609→   609→                              Código do app autenticador para {email || 'sua conta'}
+   610→   610→                            </p>
+   611→   611→                          </div>
+   612→   612→                        </div>
+   613→   613→
+   614→   614→                        <div className="flex justify-center py-1">
+   615→   615→                          <InputOTP
+   616→   616→                            maxLength={6}
+   617→   617→                            value={code}
+   618→   618→                            onChange={setCode}
+   619→   619→                            disabled={mfaBusy}
+   620→   620→                            autoFocus
+   621→   621→                            containerClassName="gap-2"
+   622→   622→                          >
+   623→   623→                            <InputOTPGroup>
+   624→   624→                              {[0, 1, 2].map((i) => (
+   625→   625→                                <InputOTPSlot
+   626→   626→                                  key={i}
+   627→   627→                                  index={i}
+   628→   628→                                  className="h-11 w-10 rounded-md border-[var(--cap-border-strong)] text-lg"
+   629→   629→                                />
+   630→   630→                              ))}
+   631→   631→                            </InputOTPGroup>
+   632→   632→                            <InputOTPSeparator />
+   633→   633→                            <InputOTPGroup>
+   634→   634→                              {[3, 4, 5].map((i) => (
+   635→   635→                                <InputOTPSlot
+   636→   636→                                  key={i}
+   637→   637→                                  index={i}
+   638→   638→                                  className="h-11 w-10 rounded-md border-[var(--cap-border-strong)] text-lg"
+   639→   639→                                />
+   640→   640→                              ))}
+   641→   641→                            </InputOTPGroup>
+   642→   642→                          </InputOTP>
+   643→   643→                        </div>
+   644→   644→
+   645→   645→                        {mfaError && (
+   646→   646→                          <Alert role="alert" variant="destructive" className="border-[var(--cap-danger)]/40">
+   647→   647→                            <X className="size-4" />
+   648→   648→                            <AlertDescription>{mfaError}</AlertDescription>
+   649→   649→                          </Alert>
+   650→   650→                        )}
+   651→   651→
+   652→   652→                        <Button
+   653→   653→                          type="button"
+   654→   654→                          className="cap-btn-primary w-full"
+   655→   655→                          onClick={() => void submitMfa()}
+   656→   656→                          disabled={mfaBusy || code.length !== 6}
+   657→   657→                        >
+   658→   658→                          {mfaBusy ? <Loader2 className="animate-spin" /> : <ShieldCheck />}
+   659→   659→                          {mfaBusy ? 'Verificando…' : 'Verificar e entrar'}
+   660→   660→                        </Button>
+   661→   661→
+   662→   662→                        <div className="flex items-center justify-between">
+   663→   663→                          <button
+   664→   664→                            type="button"
+   665→   665→                            onClick={backToLogin}
+   666→   666→                            className="flex items-center gap-1 text-xs font-semibold text-[var(--cap-dim)] transition hover:text-[var(--cap-cyan)]"
+   667→   667→                          >
+   668→   668→                            <ArrowLeft className="size-3.5" /> Voltar
+   669→   669→                          </button>
+   670→   670→                          <span className="cap-mono text-[10px] text-[var(--cap-faint)]">
+   671→   671→                            Não recebeu? Aguarde o próximo ciclo de 30s
+   672→   672→                          </span>
+   673→   673→                        </div>
+   674→   674→                      </motion.div>
+   675→   675→                    ) : (
+   676→   676→                      <motion.form
+   677→   677→                        key="login"
+   678→   678→                        initial={{ opacity: 0, x: -26 }}
+   679→   679→                        animate={{ opacity: 1, x: 0 }}
+   680→   680→                        exit={{ opacity: 0, x: 26 }}
+   681→   681→                        transition={{ duration: 0.25 }}
+   682→   682→                        onSubmit={(e) => void submitLogin(e)}
+   683→   683→                        className="space-y-4"
+   684→   684→                        noValidate
+   685→   685→                      >
+   686→   686→                        <div className="space-y-1.5">
+   687→   687→                          <Label htmlFor="login-email" className="text-[var(--cap-text)]">
+   688→   688→                            E-mail
+   689→   689→                          </Label>
+   690→   690→                          <Input
+   691→   691→                            id="login-email"
+   692→   692→                            type="email"
+   693→   693→                            inputMode="email"
+   694→   694→                            autoComplete="email"
+   695→   695→                            placeholder="operador@empresa.com"
+   696→   696→                            className="cap-input"
+   697→   697→                            value={email}
+   698→   698→                            onChange={(e) => {
+   699→   699→                              setEmail(e.target.value)
+   700→   700→                              if (loginError) setLoginError(null)
+   701→   701→                            }}
+   702→   702→                            disabled={busy}
+   703→   703→                            required
+   704→   704→                          />
+   705→   705→                        </div>
+   706→   706→                        <div className="space-y-1.5">
+   707→   707→                          <Label htmlFor="login-pw" className="text-[var(--cap-text)]">
+   708→   708→                            Senha
+   709→   709→                          </Label>
+   710→   710→                          <div className="relative">
+   711→   711→                            <Input
+   712→   712→                              id="login-pw"
+   713→   713→                              type={showPw ? 'text' : 'password'}
+   714→   714→                              autoComplete="current-password"
+   715→   715→                              placeholder="Sua senha"
+   716→   716→                              className="cap-input pr-11"
+   717→   717→                              value={password}
+   718→   718→                              onChange={(e) => {
+   719→   719→                                setPassword(e.target.value)
+   720→   720→                                if (loginError) setLoginError(null)
+   721→   721→                              }}
+   722→   722→                              disabled={busy}
+   723→   723→                              required
+   724→   724→                            />
+   725→   725→                            <button
+   726→   726→                              type="button"
+   727→   727→                              onClick={() => setShowPw((s) => !s)}
+   728→   728→                              aria-label={showPw ? 'Ocultar senha' : 'Mostrar senha'}
+   729→   729→                              title={showPw ? 'Ocultar senha' : 'Mostrar senha'}
+   730→   730→                              className="absolute right-1.5 top-1/2 -translate-y-1/2 rounded-md p-2 text-[var(--cap-dim)] transition hover:bg-[var(--cap-panel-raised)] hover:text-[var(--cap-cyan)]"
+   731→   731→                            >
+   732→   732→                              {showPw ? <EyeOff className="size-4" /> : <Eye className="size-4" />}
+   733→   733→                            </button>
+   734→   734→                          </div>
+   735→   735→                        </div>
+   736→   736→
+   737→   737→                        {loginError && (
+   738→   738→                          <Alert role="alert" variant="destructive" className="border-[var(--cap-danger)]/40">
+   739→   739→                            <X className="size-4" />
+   740→   740→                            <AlertDescription>{loginError}</AlertDescription>
+   741→   741→                          </Alert>
+   742→   742→                        )}
+   743→   743→
+   744→   744→                        <Button type="submit" className="cap-btn-primary w-full" disabled={busy}>
+   745→   745→                          {busy ? <Loader2 className="animate-spin" /> : <LogIn />}
+   746→   746→                          {busy ? 'Verificando…' : 'Entrar'}
+   747→   747→                        </Button>
+   748→   748→                      </motion.form>
+   749→   749→                    )}
+   750→   750→                  </AnimatePresence>
+   751→   751→                </TabsContent>
+   752→   752→
+   753→   753→                <TabsContent value="criar" className="mt-5">
+   754→   754→                  <form onSubmit={(e) => void submitRegister(e)} className="space-y-3.5" noValidate>
+   755→   755→                    <div className="space-y-1.5">
+   756→   756→                      <Label htmlFor="reg-name" className="text-[var(--cap-text)]">
+   757→   757→                        Nome
+   758→   758→                      </Label>
+   759→   759→                      <Input
+   760→   760→                        id="reg-name"
+   761→   761→                        type="text"
+   762→   762→                        autoComplete="name"
+   763→   763→                        maxLength={60}
+   764→   764→                        placeholder="Seu nome completo"
+   765→   765→                        className="cap-input"
+   766→   766→                        value={name}
+   767→   767→                        onChange={(e) => {
+   768→   768→                          setName(e.target.value)
+   769→   769→                          if (regError) setRegError(null)
+   770→   770→                        }}
+   771→   771→                        disabled={regBusy}
+   772→   772→                        required
+   773→   773→                      />
+   774→   774→                    </div>
+   775→   775→                    <div className="space-y-1.5">
+   776→   776→                      <Label htmlFor="reg-email" className="text-[var(--cap-text)]">
+   777→   777→                        E-mail
+   778→   778→                      </Label>
+   779→   779→                      <Input
+   780→   780→                        id="reg-email"
+   781→   781→                        type="email"
+   782→   782→                        inputMode="email"
+   783→   783→                        autoComplete="email"
+   784→   784→                        placeholder="operador@empresa.com"
+   785→   785→                        className="cap-input"
+   786→   786→                        value={regEmail}
+   787→   787→                        onChange={(e) => {
+   788→   788→                          setRegEmail(e.target.value)
+   789→   789→                          if (regError) setRegError(null)
+   790→   790→                        }}
+   791→   791→                        disabled={regBusy}
+   792→   792→                        required
+   793→   793→                      />
+   794→   794→                    </div>
+   795→   795→
+   796→   796→                    <div className="space-y-1.5">
+   797→   797→                      <div className="flex items-center justify-between gap-2">
+   798→   798→                        <Label htmlFor="reg-pw" className="text-[var(--cap-text)]">
+   799→   799→                          Senha
+   800→   800→                        </Label>
+   801→   801→                        <Button
+   802→   802→                          type="button"
+   803→   803→                          variant="ghost"
+   804→   804→                          size="sm"
+   805→   805→                          className="h-7 gap-1 px-2 text-[11px] font-bold text-[var(--cap-cyan)] hover:text-[var(--cap-cyan)]"
+   806→   806→                          onClick={generateStrong}
+   807→   807→                          disabled={regBusy}
+   808→   808→                        >
+   809→   809→                          <Wand2 className="size-3.5" />
+   810→   810→                          Gerar senha forte
+   811→   811→                        </Button>
+   812→   812→                      </div>
+   813→   813→                      <div className="relative">
+   814→   814→                        <Input
+   815→   815→                          id="reg-pw"
+   816→   816→                          type={showRegPw ? 'text' : 'password'}
+   817→   817→                          autoComplete="new-password"
+   818→   818→                          placeholder="Mínimo 12 caracteres"
+   819→   819→                          className="cap-input pr-11"
+   820→   820→                          value={pw}
+   821→   821→                          onChange={(e) => {
+   822→   822→                            setPw(e.target.value)
+   823→   823→                            if (regError) setRegError(null)
+   824→   824→                          }}
+   825→   825→                          disabled={regBusy}
+   826→   826→                          required
+   827→   827→                        />
+   828→   828→                        <button
+   829→   829→                          type="button"
+   830→   830→                          onClick={() => setShowRegPw((s) => !s)}
+   831→   831→                          aria-label={showRegPw ? 'Ocultar senha' : 'Mostrar senha'}
+   832→   832→                          title={showRegPw ? 'Ocultar senha' : 'Mostrar senha'}
+   833→   833→                          className="absolute right-1.5 top-1/2 -translate-y-1/2 rounded-md p-2 text-[var(--cap-dim)] transition hover:bg-[var(--cap-panel-raised)] hover:text-[var(--cap-cyan)]"
+   834→   834→                        >
+   835→   835→                          {showRegPw ? <EyeOff className="size-4" /> : <Eye className="size-4" />}
+   836→   836→                        </button>
+   837→   837→                      </div>
+   838→   838→
+   839→   839→                      {/* medidor de força */}
+   840→   840→                      <div className="flex items-center gap-2 pt-0.5">
+   841→   841→                        <div className="flex flex-1 gap-1.5">
+   842→   842→                          {[0, 1, 2, 3].map((i) => (
+   843→   843→                            <span
+   844→   844→                              key={i}
+   845→   845→                              className="h-1.5 flex-1 rounded-full transition-colors duration-200"
+   846→   846→                              style={{
+   847→   847→                                background:
+   848→   848→                                  pw.length > 0 && i < filled ? METER_COLORS[check.score] : 'var(--cap-border)',
+   849→   849→                              }}
+   850→   850→                            />
+   851→   851→                          ))}
+   852→   852→                        </div>
+   853→   853→                        <span
+   854→   854→                          className="cap-mono text-[10px] font-bold tracking-wider"
+   855→   855→                          style={{ color: pw.length > 0 ? METER_COLORS[check.score] : 'var(--cap-faint)' }}
+   856→   856→                        >
+   857→   857→                          {pw.length > 0 ? check.label : 'POLÍTICA FORTE'}
+   858→   858→                        </span>
+   859→   859→                      </div>
+   860→   860→
+   861→   861→                      {/* checklist de requisitos */}
+   862→   862→                      <ul className="grid gap-x-4 gap-y-0.5 pt-1 sm:grid-cols-2">
+   863→   863→                        {reqs.map((r) => (
+   864→   864→                          <li
+   865→   865→                            key={r.id}
+   866→   866→                            className={cn(
+   867→   867→                              'flex items-center gap-1.5 text-[11px]',
+   868→   868→                              r.pass ? 'text-[#166b34]' : 'text-[var(--cap-faint)]',
+   869→   869→                            )}
+   870→   870→                          >
+   871→   871→                            {r.pass ? <Check className="size-3 shrink-0" /> : <X className="size-3 shrink-0" />}
+   872→   872→                            {r.label}
+   873→   873→                          </li>
+   874→   874→                        ))}
+   875→   875→                      </ul>
+   876→   876→                    </div>
+   877→   877→
+   878→   878→                    <div className="space-y-1.5">
+   879→   879→                      <Label htmlFor="reg-confirm" className="text-[var(--cap-text)]">
+   880→   880→                        Confirmar senha
+   881→   881→                      </Label>
+   882→   882→                      <Input
+   883→   883→                        id="reg-confirm"
+   884→   884→                        type={showRegPw ? 'text' : 'password'}
+   885→   885→                        autoComplete="new-password"
+   886→   886→                        placeholder="Repita a senha"
+   887→   887→                        className="cap-input"
+   888→   888→                        value={confirmPw}
+   889→   889→                        onChange={(e) => {
+   890→   890→                          setConfirmPw(e.target.value)
+   891→   891→                          if (regError) setRegError(null)
+   892→   892→                        }}
+   893→   893→                        disabled={regBusy}
+   894→   894→                        required
+   895→   895→                      />
+   896→   896→                      {mismatch && (
+   897→   897→                        <p role="alert" className="text-[11px] font-semibold text-[var(--cap-danger)]">
+   898→   898→                          As senhas não coincidem.
+   899→   899→                        </p>
+   900→   900→                      )}
+   901→   901→                      {!mismatch && confirmPw.length > 0 && confirmPw === pw && (
+   902→   902→                        <p className="flex items-center gap-1 text-[11px] font-semibold text-[#166b34]">
+   903→   903→                          <Check className="size-3" /> As senhas coincidem.
+   904→   904→                        </p>
+   905→   905→                      )}
+   906→   906→                    </div>
+   907→   907→
+   908→   908→                    {regError && (
+   909→   909→                      <Alert role="alert" variant="destructive" className="border-[var(--cap-danger)]/40">
+   910→   910→                        <X className="size-4" />
+   911→   911→                        <AlertDescription>{regError}</AlertDescription>
+   912→   912→                      </Alert>
+   913→   913→                    )}
+   914→   914→
+   915→   915→                    <Button type="submit" className="cap-btn-primary w-full" disabled={regBusy || mismatch}>
+   916→   916→                      {regBusy ? <Loader2 className="animate-spin" /> : <UserPlus />}
+   917→   917→                      {regBusy ? 'Criando conta…' : 'Criar conta'}
+   918→   918→                    </Button>
+   919→   919→                  </form>
+   920→   920→                </TabsContent>
+   921→   921→              </Tabs>
+   922→   922→            </div>
+   923→   923→
+   924→   924→            {/* conta demo + visitante */}
+   925→   925→            <div className="mt-5 text-center">
+   926→   926→              <Button
+   927→   927→                type="button"
+   928→   928→                variant="outline"
+   929→   929→                className="w-full border-2 border-[var(--cap-border)] bg-white/80 font-bold text-[var(--cap-bright)] hover:border-[var(--cap-cyan-soft)] hover:bg-white"
+   930→   930→                onClick={() => void enterDemo()}
+   931→   931→                disabled={demoBusy}
+   932→   932→              >
+   933→   933→                {demoBusy ? <Loader2 className="animate-spin" /> : <Zap className="text-[var(--cap-orange)]" />}
+   934→   934→                {demoBusy ? 'Preparando conta demo…' : 'Acessar com conta demo'}
+   935→   935→              </Button>
+   936→   936→              <button
+   937→   937→                type="button"
+   938→   938→                onClick={() => onSuccessRef.current(null)}
+   939→   939→                className="mt-2.5 text-xs font-semibold text-[var(--cap-dim)] underline-offset-4 transition hover:text-[var(--cap-cyan)] hover:underline"
+   940→   940→              >
+   941→   941→                Explorar como visitante
+   942→   942→              </button>
+   943→   943→            </div>
+   944→   944→
+   945→   945→            {/* faixa de segurança */}
+   946→   946→            <p className="cap-mono mt-6 flex items-center justify-center gap-1.5 text-center text-[10px] uppercase tracking-wide text-[var(--cap-faint)]">
+   947→   947→              <Lock className="size-3 shrink-0" />
+   948→   948→              Conexão protegida · Senhas com bcrypt · Sessões revogáveis
+   949→   949→            </p>
+   950→   950→          </motion.div>
+   951→   951→        </main>
+   952→   952→      </div>
+   953→   953→    </motion.div>
+   954→   954→  )
+   955→   955→}
+   956→   956→

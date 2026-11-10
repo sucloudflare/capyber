@@ -1,11 +1,11 @@
 'use client'
 
-// CAPYBER global error boundary — nunca expõe detalhes sensíveis.
-// Oferece "Retomar operação" (remonta a view) e, se o erro persistir,
-// um recarregamento completo da sessão.
+// CAPYBER · Erro global — cartão cinematográfico de falha (vidro avermelhado).
+// "Retomar operação" remonta a view sem recarregar; "Reiniciar painel"
+// faz um reload completo da sessão. Nunca expõe detalhes sensíveis.
 
-import { useEffect, useRef, useState } from 'react'
-import { RotateCcw, ShieldAlert } from 'lucide-react'
+import { useEffect, useRef } from 'react'
+import { LifeBuoy, RefreshCw, ShieldAlert } from 'lucide-react'
 
 export default function Error({
   error,
@@ -14,7 +14,6 @@ export default function Error({
   error: Error & { digest?: string }
   reset: () => void
 }) {
-  const [attempted, setAttempted] = useState(false)
   const loggedRef = useRef(false)
 
   useEffect(() => {
@@ -24,42 +23,60 @@ export default function Error({
     }
   }, [error])
 
-  const handleRetry = () => {
-    // 1ª tentativa: remonta sem recarregar. Se o usuário já tentou, recarrega.
-    if (!attempted) {
-      setAttempted(true)
-      reset()
-      return
-    }
-    window.location.reload()
-  }
-
   return (
-    <main className="cap-bg-grid flex min-h-screen flex-col items-center justify-center gap-4 px-6 text-center">
-      <span className="cap-skew-plate flex h-16 w-16 items-center justify-center">
-        <ShieldAlert className="h-8 w-8 text-[#c0182b]" aria-hidden />
-      </span>
-      <p className="cap-mono text-sm font-bold tracking-[0.3em] text-[#c0182b]">FALHA</p>
-      <h1 className="font-heading text-2xl font-extrabold text-[var(--cap-bright)]">
-        Falha no painel
-      </h1>
-      <p className="max-w-md text-base text-[var(--cap-text)]">
-        O motor de defesa encontrou um erro. Tente retomar a sessão.
-      </p>
-      <div className="flex flex-wrap items-center justify-center gap-2">
-        <button
-          onClick={handleRetry}
-          className="cap-btn-primary flex min-h-11 items-center gap-2 rounded-xl px-5 py-2.5 font-bold text-white shadow-lg transition hover:brightness-105"
-        >
-          <RotateCcw className="h-4 w-4" aria-hidden />
-          Retomar operação
-        </button>
-      </div>
-      {error?.digest && (
-        <p className="cap-mono cap-num text-xs text-[var(--cap-faint)]">
-          ref: {error.digest}
-        </p>
-      )}
+    <main className="cap-bg-grid flex min-h-screen items-center justify-center px-6 py-12 text-center">
+      <section
+        role="alert"
+        className="cap-glass-card cap-fade-in relative w-full max-w-xl px-7 py-10 [--cap-glass-line:rgba(192,24,43,0.4)] sm:px-10"
+      >
+        <div
+          aria-hidden
+          className="pointer-events-none absolute inset-0 rounded-[18px] bg-[radial-gradient(180px_90px_at_50%_0%,rgba(192,24,43,0.16),transparent_75%)]"
+        />
+
+        <div className="cap-stagger relative flex flex-col items-center gap-4">
+          <span className="cap-skew-plate flex h-16 w-16 items-center justify-center">
+            <ShieldAlert className="h-8 w-8 text-[var(--cap-danger)]" aria-hidden />
+          </span>
+
+          <p className="cap-eyebrow justify-center [--cap-cyan:var(--cap-danger)]">Falha de operação</p>
+
+          <h1 className="font-heading text-2xl font-extrabold text-[var(--cap-bright)]">
+            O painel encontrou uma falha crítica
+          </h1>
+
+          <p className="max-w-md text-base text-[var(--cap-text)]">
+            O motor de defesa interrompeu esta operação para proteger a sessão. Você pode retomar de
+            onde parou ou reiniciar o painel por completo.
+          </p>
+
+          <div className="mt-2 flex flex-wrap items-center justify-center gap-3">
+            <button
+              onClick={reset}
+              className="cap-btn-primary inline-flex min-h-11 items-center gap-2 px-5 font-bold text-white"
+            >
+              <RefreshCw className="h-4 w-4" aria-hidden />
+              Retomar operação
+            </button>
+            <button
+              onClick={() => window.location.reload()}
+              className="cap-btn-ghost inline-flex min-h-11 items-center gap-2 px-5 font-bold"
+            >
+              <LifeBuoy className="h-4 w-4" aria-hidden />
+              Reiniciar painel
+            </button>
+          </div>
+
+          <p className="cap-mono mt-2 text-xs text-[var(--cap-dim)]">
+            Dica rápida: <kbd className="cap-kbd">Ctrl</kbd> + <kbd className="cap-kbd">Shift</kbd> +{' '}
+            <kbd className="cap-kbd">R</kbd> força o recarregamento completo.
+          </p>
+
+          {error?.digest && (
+            <p className="cap-mono cap-num text-xs text-[var(--cap-dim)]">digest: {error.digest}</p>
+          )}
+        </div>
+      </section>
     </main>
   )
 }

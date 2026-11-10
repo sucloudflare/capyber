@@ -122,7 +122,7 @@ export function MascotChat({
       {!open && !hideLauncher && (
         <button
           onClick={onToggle}
-          className="cap-pulse-ring fixed bottom-20 right-4 z-50 flex h-14 w-14 items-center justify-center rounded-full border-2 border-[#0d2038]/60 bg-white shadow-[0_8px_28px_rgba(13,32,56,0.35)] transition-transform hover:scale-110 sm:bottom-6"
+          className="cap-pulse-ring fixed bottom-[calc(4.75rem+env(safe-area-inset-bottom))] right-3 z-40 flex h-14 w-14 items-center justify-center rounded-full border-2 border-[#0d2038]/60 bg-white shadow-[0_8px_28px_rgba(13,32,56,0.35)] transition-transform hover:scale-110 active:scale-95 sm:bottom-6 sm:right-4"
           aria-label="Abrir chat com o Capy Fantasma"
           title="Falar com o Capy Fantasma"
         >
@@ -132,7 +132,7 @@ export function MascotChat({
       )}
 
       {open && (
-        <div className="cap-panel cap-fade-in fixed bottom-20 right-4 z-50 flex h-[min(560px,72vh)] w-[min(400px,calc(100vw-2rem))] flex-col overflow-hidden sm:bottom-6">
+        <div className="cap-panel cap-fade-in fixed bottom-[calc(4.5rem+env(safe-area-inset-bottom))] right-2 z-[70] flex h-[min(560px,68dvh)] w-[min(400px,calc(100vw-1rem))] flex-col overflow-hidden shadow-2xl sm:bottom-6 sm:right-4">
           <div className="flex items-center gap-2.5 border-b border-[var(--cap-border)] p-3">
             <span className="cap-float shrink-0">
               <GhostAvatar size={40} />
