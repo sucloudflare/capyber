@@ -8,6 +8,10 @@ deste repositório, com passos de reprodução e impacto estimado.
 
 Compromisso: resposta inicial em até 7 dias e correção priorizada por severidade.
 
+O canal técnico também está publicado em `/.well-known/security.txt`. Não envie
+segredos, dados pessoais ou provas destrutivas; prefira uma descrição mínima,
+passos reproduzíveis em ambiente local e o impacto observado.
+
 ## Escopo
 
 Autenticação/sessões/MFA, rotas `/api/*`, emissão de certificados, motor CAPYCORE

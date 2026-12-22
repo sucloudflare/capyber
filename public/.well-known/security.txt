@@ -1,0 +1,4 @@
+Contact: https://github.com/sucloudflare/capyber/security/advisories/new
+Policy: https://github.com/sucloudflare/capyber/blob/main/SECURITY.md
+Preferred-Languages: pt-BR, en
+Canonical: https://github.com/sucloudflare/capyber/blob/main/public/.well-known/security.txt
