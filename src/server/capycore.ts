@@ -42,6 +42,7 @@ function securityHeaders(res: ServerResponse) {
 }
 
 function corsHeaders(req?: IncomingMessage): Record<string, string> {
+  if (!req) return {}
   const origin = req.headers.origin
   return origin && ALLOWED_ORIGINS.includes(origin) ? { 'Access-Control-Allow-Origin': origin, Vary: 'Origin' } : {}
 }
