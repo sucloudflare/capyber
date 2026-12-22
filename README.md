@@ -79,6 +79,15 @@ bun run dev          # socket.io + REST na porta 3003
 ## Estrutura
 
 ```
+
+## Segurança e governança
+
+- [Threat model](docs/THREAT_MODEL.md)
+- [Roadmap de segurança e impacto](ROADMAP.md)
+- [Métricas de impacto](docs/IMPACT_METRICS.md)
+- [Relatório de auditoria](AUDIT_REPORT.md)
+- [Política de segurança](SECURITY.md)
+- [Como contribuir](CONTRIBUTING.md)
 capyber/
 ├─ src/
 │  ├─ app/             # páginas, layout e rotas de API (chat, copilot)
