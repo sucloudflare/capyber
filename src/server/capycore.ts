@@ -41,7 +41,7 @@ function securityHeaders(res: ServerResponse) {
   res.setHeader('Permissions-Policy', 'geolocation=(), microphone=(), camera=()')
 }
 
-function corsHeaders(req: IncomingMessage): Record<string, string> {
+function corsHeaders(req?: IncomingMessage): Record<string, string> {
   const origin = req.headers.origin
   return origin && ALLOWED_ORIGINS.includes(origin) ? { 'Access-Control-Allow-Origin': origin, Vary: 'Origin' } : {}
 }
@@ -53,7 +53,10 @@ function json(res: ServerResponse, status: number, data: unknown, reqId?: string
     'Content-Type': 'application/json; charset=utf-8',
     'Access-Control-Allow-Methods': 'GET,POST,OPTIONS',
     'Access-Control-Allow-Headers': 'Content-Type',
-    ...corsHeaders(req),
+    // As respostas do servidor embutido são same-origin por padrão. OPTIONS
+    // continua refletindo a origem permitida; o parâmetro é opcional para
+    // preservar a API interna de json().
+    ...corsHeaders(),
     ...(reqId ? { 'X-Request-Id': reqId } : {}),
   })
   res.end(body)
