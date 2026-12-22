@@ -5,7 +5,7 @@ export default function manifest(): MetadataRoute.Manifest {
     name: 'CAPYBER — Proteção de Endpoints',
     short_name: 'CAPYBER',
     description:
-      'EDR/XDR, MDM, zero trust e MITRE ATT&CK no dispositivo — SOC em tempo real contra APTs e ameaças internas.',
+      'Plataforma open source de simulação, educação e defesa cibernética com cenários sintéticos e threat-engine.',
     start_url: '/',
     display: 'standalone',
     background_color: '#eef5fe',
