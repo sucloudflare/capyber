@@ -1,0 +1,8 @@
+# Revisão obrigatória para mudanças sensíveis. Adicione revisores humanos quando
+# a comunidade do projeto tiver mantenedores adicionais.
+/.github/ @sucloudflare
+/src/app/api/ @sucloudflare
+/src/lib/auth.ts @sucloudflare
+/src/server/ @sucloudflare
+/mini-services/ @sucloudflare
+/prisma/ @sucloudflare

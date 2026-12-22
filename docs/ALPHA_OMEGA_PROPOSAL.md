@@ -22,6 +22,13 @@ projects, using CAPYBER as the reference implementation:
 4. Publish the methodology, threat model, checklists, and reusable test fixtures
    under an OSI-approved license.
 
+## Why this is differentiated
+
+The deliverable is not a promise to “make one app secure.” It is a public,
+auditable security baseline: threat model, regression fixtures, CI workflows,
+metrics, and guidance that another maintainer can copy and verify. CAPYBER is the
+reference implementation; ecosystem reuse is the success condition.
+
 ## Required proof before submission
 
 - Confirm project license and copyright ownership.
