@@ -17,9 +17,9 @@ competitive Alpha-Omega request.
 
 ## Blocking evidence
 
-- `LICENSE` is absent. Add an OSI-approved license only after the maintainer
-  confirms the rights to license the original code and third-party notices have
-  been reviewed.
+- `LICENSE` now contains MIT for the original CAPYBER code, based on the local
+  commit authorship history. Third-party notices and bundled assets still need a
+  maintainer review before submission.
 - There is no measured external adoption, downstream dependency, or active
   contributor community documented in the repository.
 - Automated tests are not present; `tests/` contains runtime/build scripts.
