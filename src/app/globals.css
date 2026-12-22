@@ -3,6 +3,20 @@
 
 @custom-variant dark (&:is(.dark *));
 
+/* Guardrails responsivos: conteúdo gráfico nunca deve criar scroll lateral ou
+   ultrapassar o container em telas estreitas. Componentes que precisam de
+   rolagem horizontal continuam podendo habilitá-la localmente. */
+html {
+  overflow-x: hidden;
+}
+
+img,
+video,
+canvas,
+svg {
+  max-width: 100%;
+}
+
 /* ═══════════ Fontes de marca (offline-safe) ═══════════
    next/font/google exige rede; em sandbox usamos stacks de sistema com a
    mesma cara (display técnico, sans humanista, mono, pixel). */
