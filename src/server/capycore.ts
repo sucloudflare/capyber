@@ -17,6 +17,8 @@ const PORT = 3003
 const INTERNAL_PORT = 13003
 const MAX_BODY_BYTES = 8 * 1024
 const API_VERSION = '2.0.0'
+const ALLOWED_ORIGINS = (process.env.CAPYBER_ALLOWED_ORIGINS ?? 'http://localhost:3000,http://127.0.0.1:3000')
+  .split(',').map((origin) => origin.trim()).filter(Boolean)
 
 function logStructured(level: 'info' | 'warn' | 'error', msg: string, extra: Record<string, unknown> = {}) {
   console.log(JSON.stringify({ ts: new Date().toISOString(), level, svc: 'capycor', msg, ...extra }))
@@ -39,14 +41,19 @@ function securityHeaders(res: ServerResponse) {
   res.setHeader('Permissions-Policy', 'geolocation=(), microphone=(), camera=()')
 }
 
+function corsHeaders(req: IncomingMessage): Record<string, string> {
+  const origin = req.headers.origin
+  return origin && ALLOWED_ORIGINS.includes(origin) ? { 'Access-Control-Allow-Origin': origin, Vary: 'Origin' } : {}
+}
+
 function json(res: ServerResponse, status: number, data: unknown, reqId?: string) {
   const body = JSON.stringify(data)
   securityHeaders(res)
   res.writeHead(status, {
     'Content-Type': 'application/json; charset=utf-8',
-    'Access-Control-Allow-Origin': '*',
     'Access-Control-Allow-Methods': 'GET,POST,OPTIONS',
     'Access-Control-Allow-Headers': 'Content-Type',
+    ...corsHeaders(req),
     ...(reqId ? { 'X-Request-Id': reqId } : {}),
   })
   res.end(body)
@@ -118,7 +125,7 @@ export function startCapyCore(): void {
       createServer().listen(INTERNAL_PORT, '127.0.0.1'),
       {
         path: '/',
-        cors: { origin: '*', methods: ['GET', 'POST'] },
+        cors: { origin: ALLOWED_ORIGINS, methods: ['GET', 'POST'] },
         pingTimeout: 60000,
         pingInterval: 25000,
       }
@@ -129,9 +136,9 @@ export function startCapyCore(): void {
       if (req.method === 'OPTIONS') {
         securityHeaders(res)
         res.writeHead(204, {
-          'Access-Control-Allow-Origin': '*',
           'Access-Control-Allow-Methods': 'GET,POST,OPTIONS',
           'Access-Control-Allow-Headers': 'Content-Type',
+          ...corsHeaders(req),
         })
         return res.end()
       }

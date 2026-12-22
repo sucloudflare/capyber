@@ -40,8 +40,12 @@ const nextConfig: NextConfig = {
   output: "standalone",
   // erros de TypeScript NUNCA são ignorados no build — a barreira é o CI
   reactStrictMode: true,
-  // dev-only: o gateway do sandbox expõe o app por origem dinâmica
-  allowedDevOrigins: ["**"],
+  // Dev origins explícitas; em ambientes de preview, defina NEXT_DEV_ORIGINS
+  // como lista separada por vírgulas.
+  allowedDevOrigins: (process.env.NEXT_DEV_ORIGINS ?? "localhost:3000,127.0.0.1:3000")
+    .split(",")
+    .map((origin) => origin.trim())
+    .filter(Boolean),
   poweredByHeader: false,
   compress: true,
   async headers() {

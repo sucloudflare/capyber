@@ -21,13 +21,12 @@ destrutivos.
   padrão. Esse comportamento podia apagar ou alterar dados durante uma operação
   aparentemente normal. Corrigido: `db:push` agora é seguro; a variante explícita
   `db:push:force` preserva a operação excepcional.
-- **CORS amplo no threat-engine:** o serviço declara `Access-Control-Allow-Origin:
-  *` e Socket.IO com `origin: '*'`. O código também documenta escuta local, mas
-  essa proteção depende da implantação. Se o serviço for exposto além de
-  `127.0.0.1`, restringir a uma allowlist configurada por ambiente.
-- **Dev origins amplo:** `next.config.ts` usa `allowedDevOrigins: ["**"]`.
-  É uma configuração de desenvolvimento, mas deve ser restringida em ambientes
-  compartilhados.
+- **CORS amplo no threat-engine:** corrigido nesta branch. REST e Socket.IO agora
+  usam `CAPYBER_ALLOWED_ORIGINS`, com `localhost:3000` e `127.0.0.1:3000` como
+  padrão seguro.
+- **Dev origins amplo:** corrigido nesta branch. `next.config.ts` agora aceita
+  apenas `localhost:3000` e `127.0.0.1:3000` por padrão, configuráveis por
+  `NEXT_DEV_ORIGINS`.
 
 ### Baixo / melhoria recomendada
 
@@ -42,6 +41,8 @@ destrutivos.
 - Scripts `typecheck`, `check` e `db:push:force` adicionados.
 - `db:push` deixou de aceitar perda de dados por padrão.
 - Documentação de contribuição, conduta, arquitetura e template de PR adicionada.
+- CORS do motor e origens de desenvolvimento passaram a usar allowlists
+  configuráveis por ambiente.
 
 ## Verificações
 
