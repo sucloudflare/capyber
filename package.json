@@ -8,6 +8,7 @@
     "start": "NODE_ENV=production bun .next/standalone/server.js 2>&1 | tee server.log",
     "typecheck": "tsc --noEmit",
     "lint": "eslint .",
+    "test": "bun test",
     "check": "bun run typecheck && bun run lint",
     "db:push": "prisma db push",
     "db:push:force": "prisma db push --accept-data-loss",

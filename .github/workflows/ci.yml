@@ -44,6 +44,9 @@ jobs:
       - name: Lint (ESLint)
         run: bun run lint
 
+      - name: Tests
+        run: bun run test
+
       # o engine não tem typescript próprio: reaproveita o da raiz (bun-types + socket.io)
       - name: Typecheck (threat-engine)
         run: bunx tsc --noEmit -p mini-services/threat-engine/tsconfig.json
