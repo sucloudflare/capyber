@@ -1,6 +1,8 @@
 import { NextResponse } from 'next/server'
+import { createHash } from 'node:crypto'
 import { getSessionUser, rateLimit } from '@/lib/auth'
 import { containsForbiddenTelemetry, isSecurityAgentEvent } from '@/lib/security-agent-contract'
+import { db } from '@/lib/db'
 
 export const runtime = 'nodejs'
 export const dynamic = 'force-dynamic'
@@ -39,5 +41,35 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: 'forbidden_telemetry_field' }, { status: 422 })
   }
 
-  return NextResponse.json({ accepted: true, eventId: body.eventId, persisted: false })
+  const credential = request.headers.get('x-capyber-device-token')
+  if (!credential || credential.length < 32 || credential.length > 512) {
+    return NextResponse.json({ error: 'device_credential_required' }, { status: 401 })
+  }
+
+  const device = await db.securityDevice.findFirst({
+    where: {
+      id: body.deviceId,
+      userId: user.id,
+      revokedAt: null,
+      credentialHash: createHash('sha256').update(credential).digest('hex'),
+      platform: body.platform,
+    },
+  })
+  if (!device) return NextResponse.json({ error: 'device_not_authorized' }, { status: 403 })
+
+  try {
+    await db.securityAgentEvent.create({
+      data: {
+        eventId: body.eventId,
+        deviceId: device.id,
+        type: body.type,
+        observedAt: new Date(body.observedAt),
+        payloadJson: JSON.stringify(body.payload),
+      },
+    })
+  } catch {
+    return NextResponse.json({ error: 'duplicate_or_invalid_event' }, { status: 409 })
+  }
+  await db.securityDevice.update({ where: { id: device.id }, data: { lastSeenAt: new Date() } })
+  return NextResponse.json({ accepted: true, eventId: body.eventId, persisted: true })
 }
