@@ -11,6 +11,7 @@ competitive Alpha-Omega request.
 
 - CI-referenced `typecheck` and `check` scripts exist.
 - `bun run test` now runs deterministic password-policy regression tests in CI.
+- A public `security.txt` now points researchers to the disclosure policy.
 - `db:push` no longer enables data loss by default.
 - Development and threat-engine origins use explicit environment allowlists.
 - Contribution, conduct, architecture, PR, and audit documents exist.

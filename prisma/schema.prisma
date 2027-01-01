@@ -24,6 +24,37 @@ model User {
   updatedAt    DateTime  @updatedAt
   lastLoginAt  DateTime?
   sessions     Session[]
+  securityDevices SecurityDevice[]
+}
+
+model SecurityDevice {
+  id          String   @id @default(cuid())
+  userId      String
+  user        User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  name        String
+  platform    String
+  credentialHash String @unique
+  enrolledAt  DateTime @default(now())
+  revokedAt   DateTime?
+  lastSeenAt  DateTime?
+  events      SecurityAgentEvent[]
+
+  @@index([userId])
+  @@index([revokedAt])
+}
+
+model SecurityAgentEvent {
+  id          String         @id @default(cuid())
+  eventId     String         @unique
+  deviceId    String
+  device      SecurityDevice @relation(fields: [deviceId], references: [id], onDelete: Cascade)
+  type        String
+  observedAt  DateTime
+  payloadJson String
+  receivedAt  DateTime       @default(now())
+
+  @@index([deviceId, receivedAt])
+  @@index([observedAt])
 }
 
 // CAPYBER — sessões de login (cookie httpOnly → token válido por 30 dias)
